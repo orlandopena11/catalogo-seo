@@ -13,19 +13,26 @@ export default function GraficoEvolucionM2() {
     let activo = true;
     async function cargarTasaciones() {
       setCargando(true);
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('tasacion_distrital')
-        .select('*')
-        .order('trimestre_ano', { ascending: true });
+        .select('*');
 
+      if (error) console.warn('Error cargando tasacion_distrital:', error.message);
       if (!activo) return;
-      const lista = data || [];
+      const lista = (data || []).map((r) => ({
+        ...r,
+        trimestre_ano: r.trimestre_ano || r.trimestre || r.periodo || 'Periodo',
+        venta_m2: r.venta_m2 ?? r.precio_venta_m2 ?? 0,
+        alquiler_m2: r.alquiler_m2 ?? r.precio_alquiler_m2 ?? 0,
+      })).sort((a, b) => String(a.trimestre_ano).localeCompare(String(b.trimestre_ano)));
+
       setRegistros(lista);
       if (lista.length > 0) {
         setDistritoSel(lista[0].distrito || '');
         setMonedaSel(lista[0].moneda || 'USD');
       }
       setCargando(false);
+
     }
     cargarTasaciones();
     return () => {
