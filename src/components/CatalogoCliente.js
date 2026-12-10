@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
-import { crearSlug } from '@/lib/supabase';
+import { supabase, crearSlug } from '@/lib/supabase';
 import TarjetaPropiedad from '@/components/TarjetaPropiedad';
 import MapaInteractivo from '@/components/MapaInteractivo';
 
@@ -38,6 +38,46 @@ export default function CatalogoCliente({ propiedades = [], distritos = [] }) {
   const [minEstac, setMinEstac] = useState(0);
   const [soloTour3D, setSoloTour3D] = useState(false);
   const [panelAbierto, setPanelAbierto] = useState(null);
+  const [usuarioSesion, setUsuarioSesion] = useState(null);
+  const [permisosSesion, setPermisosSesion] = useState(null);
+
+  useEffect(() => {
+    let activo = true;
+
+    async function cargarSesionYPermisos(session) {
+      const user = session?.user || null;
+      if (!activo) return;
+      setUsuarioSesion(user);
+
+      if (!user) {
+        setPermisosSesion(null);
+        return;
+      }
+
+      const { data: permData } = await supabase.rpc('obtener_permisos_usuario', {
+        p_usuario_id: user.id,
+      });
+      const filaPerm = Array.isArray(permData) ? permData[0] : permData;
+      if (activo) setPermisosSesion(filaPerm || null);
+    }
+
+    supabase.auth.getSession().then(({ data }) => cargarSesionYPermisos(data?.session));
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      cargarSesionYPermisos(session);
+    });
+
+    return () => {
+      activo = false;
+      listener?.subscription?.unsubscribe();
+    };
+  }, []);
+
+  async function cerrarSesionHeader() {
+    await supabase.auth.signOut();
+    setUsuarioSesion(null);
+    setPermisosSesion(null);
+  }
+
 
   const toggleTipo = (match) => {
     setTiposSeleccionados((prev) =>
@@ -467,14 +507,48 @@ export default function CatalogoCliente({ propiedades = [], distritos = [] }) {
           </div>
         </div>
 
-        <a
-          href="https://github.io"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="bg-[#002e50] hover:bg-[#006aff] text-white text-xs font-bold px-3.5 py-2 rounded-md transition"
-        >
-          Anunciar / Socios
-        </a>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/socios"
+            className="border border-slate-400 hover:border-[#006aff] hover:text-[#006aff] bg-white text-slate-900 text-xs font-bold px-3.5 h-9 rounded-lg flex items-center transition"
+          >
+            Anunciar
+          </Link>
+
+          {!usuarioSesion ? (
+            <Link
+              href="/login"
+              className="bg-[#006aff] hover:bg-blue-700 text-white text-xs font-bold px-4 h-9 rounded-lg flex items-center transition"
+            >
+              Iniciar sesión
+            </Link>
+          ) : (
+            <div className="bg-[#002e50] text-white h-9 px-3 rounded-lg flex items-center gap-2 text-xs font-semibold">
+              <span title={usuarioSesion.email} className="truncate max-w-[120px]">
+                {usuarioSesion.email.split('@')[0]}
+              </span>
+              <span className="bg-[#ffb91d] text-[#002e50] px-2 py-0.5 rounded text-[10px] font-extrabold uppercase">
+                {permisosSesion?.nombres_rol || 'Usuario'}
+              </span>
+              {(permisosSesion?.permiso_insertar || permisosSesion?.permiso_modificar) && (
+                <Link
+                  href="/admin"
+                  className="bg-[#006aff] hover:bg-blue-600 text-white px-2.5 py-1 rounded font-bold text-[11px] transition"
+                >
+                  Mantenimiento
+                </Link>
+              )}
+              <button
+                type="button"
+                onClick={cerrarSesionHeader}
+                title="Cerrar sesión"
+                className="text-slate-300 hover:text-white font-bold ml-1 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+        </div>
       </header>
 
       <nav className="bg-slate-50 border-b border-slate-200 px-4 py-2 flex items-center gap-2 overflow-x-auto text-xs">

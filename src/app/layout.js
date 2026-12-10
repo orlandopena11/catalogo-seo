@@ -4,6 +4,9 @@ import './globals.css';
 export const metadata = {
   title: "Inmobiliaria Orlando Peña | Propiedades en Venta y Alquiler en Lima",
   description: "Catálogo inmobiliario con mapas interactivos, tasación Zestimate y simulador hipotecario en Lima, Perú.",
+  verification: {
+    google: "pIb8ldELuhzk4HHtnu5Wm4FLXl3h594H2u2wGrOx5tQ",
+  },
   icons: {
     icon: "/favicon.png",
     shortcut: "/favicon.png",
