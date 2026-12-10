@@ -7,32 +7,42 @@ export default function GraficoEvolucionM2() {
   const [registros, setRegistros] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [distritoSel, setDistritoSel] = useState('');
-  const [monedaSel, setMonedaSel] = useState('USD');
 
   useEffect(() => {
     let activo = true;
     async function cargarTasaciones() {
       setCargando(true);
-      const { data, error } = await supabase
-        .from('tasacion_distrital')
-        .select('*');
+      const [{ data: tasaciones }, { data: ubigeos }] = await Promise.all([
+        supabase
+          .from('tasacion_distrital')
+          .select('codigo_ubigeo, trimestre_ano, venta_m2')
+          .order('trimestre_ano', { ascending: true }),
+        supabase
+          .from('ubicaciones_territoriales')
+          .select('ubigeo_id, nivel_3'),
+      ]);
 
-      if (error) console.warn('Error cargando tasacion_distrital:', error.message);
       if (!activo) return;
-      const lista = (data || []).map((r) => ({
-        ...r,
-        trimestre_ano: r.trimestre_ano || r.trimestre || r.periodo || 'Periodo',
-        venta_m2: r.venta_m2 ?? r.precio_venta_m2 ?? 0,
-        alquiler_m2: r.alquiler_m2 ?? r.precio_alquiler_m2 ?? 0,
-      })).sort((a, b) => String(a.trimestre_ano).localeCompare(String(b.trimestre_ano)));
+      const mapaUbigeo = new Map(
+        (ubigeos || []).map((u) => [String(u.ubigeo_id).trim(), u.nivel_3])
+      );
+
+      const lista = (tasaciones || []).map((r) => {
+        const cod = String(r.codigo_ubigeo || '').trim();
+        return {
+          codigo_ubigeo: cod,
+          distrito: mapaUbigeo.get(cod) || cod,
+          trimestre_ano: r.trimestre_ano,
+          venta_m2: Number(r.venta_m2 || 0),
+        };
+      });
 
       setRegistros(lista);
-      if (lista.length > 0) {
-        setDistritoSel(lista[0].distrito || '');
-        setMonedaSel(lista[0].moneda || 'USD');
+      const distritosUnicos = [...new Set(lista.map((item) => item.distrito))].sort();
+      if (distritosUnicos.length > 0) {
+        setDistritoSel(distritosUnicos[0]);
       }
       setCargando(false);
-
     }
     cargarTasaciones();
     return () => {
@@ -44,44 +54,35 @@ export default function GraficoEvolucionM2() {
     return [...new Set(registros.map((r) => r.distrito).filter(Boolean))].sort();
   }, [registros]);
 
-  const serieFiltrada = useMemo(() => {
-    return registros.filter(
-      (r) =>
-        String(r.distrito || '').toLowerCase() === String(distritoSel || '').toLowerCase() &&
-        String(r.moneda || 'USD').toUpperCase() === String(monedaSel || 'USD').toUpperCase()
-    );
-  }, [registros, distritoSel, monedaSel]);
-
   const puntosGrafico = useMemo(() => {
-    if (serieFiltrada.length === 0) return [];
-    const base = serieFiltrada.map((r) => ({
+    const serie = registros.filter((r) => r.distrito === distritoSel);
+    if (serie.length === 0) return [];
+
+    const base = serie.map((r) => ({
       etiqueta: r.trimestre_ano,
       venta: Number(r.venta_m2 || 0),
-      alquiler: Number(r.alquiler_m2 || 0),
       esProyeccion: false,
     }));
 
     const ultimo = base[base.length - 1];
-    const tasaAnual = 0.055;
     base.push({
-      etiqueta: `${ultimo.etiqueta} (+1 Año Proy.)`,
-      venta: Math.round(ultimo.venta * (1 + tasaAnual)),
-      alquiler: Number((ultimo.alquiler * (1 + tasaAnual)).toFixed(2)),
+      etiqueta: `${ultimo.etiqueta} (+1 Año)`,
+      venta: Math.round(ultimo.venta * 1.055),
       esProyeccion: true,
     });
 
     return base;
-  }, [serieFiltrada]);
+  }, [registros, distritoSel]);
 
   if (cargando) {
     return <p className="p-6 text-sm text-slate-600">Cargando histórico de tasaciones distritales...</p>;
   }
 
   const maxVenta = Math.max(...puntosGrafico.map((p) => p.venta), 1);
-  const ancho = 760;
-  const alto = 260;
+  const ancho = Math.max(760, puntosGrafico.length * 52);
+  const alto = 270;
   const padX = 55;
-  const padY = 30;
+  const padY = 35;
   const utilW = ancho - padX * 2;
   const utilH = alto - padY * 2;
 
@@ -101,46 +102,32 @@ export default function GraficoEvolucionM2() {
             Evolución Histórica m² y Proyección (+5.5% Anual)
           </h3>
           <p className="text-xs text-slate-500">
-            Análisis trimestral de valor de venta y alquiler por metro cuadrado
+            Valor promedio de venta por metro cuadrado (USD / m²) por trimestre
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 text-xs">
-          <div>
-            <label className="font-bold text-slate-600 mr-1.5">Distrito:</label>
-            <select
-              value={distritoSel}
-              onChange={(e) => setDistritoSel(e.target.value)}
-              className="h-9 border border-slate-300 rounded-lg px-2.5 bg-white font-semibold"
-            >
-              {distritosDisponibles.map((d) => (
-                <option key={d} value={d}>{d}</option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="font-bold text-slate-600 mr-1.5">Moneda:</label>
-            <select
-              value={monedaSel}
-              onChange={(e) => setMonedaSel(e.target.value)}
-              className="h-9 border border-slate-300 rounded-lg px-2.5 bg-white font-semibold"
-            >
-              <option value="USD">USD ($)</option>
-              <option value="PEN">PEN (S/)</option>
-            </select>
-          </div>
+        <div className="flex items-center gap-2 text-xs">
+          <label className="font-bold text-slate-700">Distrito:</label>
+          <select
+            value={distritoSel}
+            onChange={(e) => setDistritoSel(e.target.value)}
+            className="h-9 border border-slate-300 rounded-lg px-3 bg-white font-bold text-[#002e50]"
+          >
+            {distritosDisponibles.map((d) => (
+              <option key={d} value={d}>{d}</option>
+            ))}
+          </select>
         </div>
       </div>
 
       {puntosGrafico.length === 0 ? (
         <p className="text-sm text-slate-500 py-6 text-center">
-          No existen datos registrados para {distritoSel} en {monedaSel}.
+          No existen datos registrados para {distritoSel}.
         </p>
       ) : (
         <>
           <div className="w-full overflow-x-auto bg-slate-50 border border-slate-200 rounded-xl p-4">
-            <svg viewBox={`0 0 ${ancho} ${alto}`} className="w-full min-w-[600px] h-64">
+            <svg viewBox={`0 0 ${ancho} ${alto}`} style={{ width: `${ancho}px` }} className="h-64">
               <line x1={padX} y1={padY + utilH} x2={ancho - padX} y2={padY + utilH} stroke="#cbd5e1" strokeWidth="1.5" />
               <path d={rutaLinea} fill="none" stroke="#006aff" strokeWidth="3" />
               {coordsVenta.map((c, idx) => (
@@ -148,15 +135,15 @@ export default function GraficoEvolucionM2() {
                   <circle
                     cx={c.x}
                     cy={c.y}
-                    r={c.esProyeccion ? 7 : 5}
+                    r={c.esProyeccion ? 7 : 4.5}
                     fill={c.esProyeccion ? '#ffb91d' : '#002e50'}
                     stroke="#ffffff"
                     strokeWidth="2"
                   />
-                  <text x={c.x} y={c.y - 12} textAnchor="middle" fontSize="11" fontWeight="700" fill="#0f172a">
-                    {monedaSel === 'PEN' ? 'S/' : '$'}{c.venta.toLocaleString('en-US')}
+                  <text x={c.x} y={c.y - 11} textAnchor="middle" fontSize="10" fontWeight="700" fill="#0f172a">
+                    ${c.venta.toLocaleString('en-US')}
                   </text>
-                  <text x={c.x} y={padY + utilH + 18} textAnchor="middle" fontSize="10" fill="#475569">
+                  <text x={c.x} y={padY + utilH + 18} textAnchor="middle" fontSize="9.5" fill="#475569">
                     {c.etiqueta}
                   </text>
                 </g>
@@ -164,23 +151,21 @@ export default function GraficoEvolucionM2() {
             </svg>
           </div>
 
-          <div className="overflow-x-auto border border-slate-200 rounded-xl">
+          <div className="overflow-x-auto border border-slate-200 rounded-xl max-h-80">
             <table className="w-full text-left border-collapse text-xs">
-              <thead>
+              <thead className="sticky top-0">
                 <tr className="bg-[#002e50] text-white">
                   <th className="py-2.5 px-3">Periodo / Trimestre</th>
-                  <th className="py-2.5 px-3">Venta / m² ({monedaSel})</th>
-                  <th className="py-2.5 px-3">Alquiler / m² ({monedaSel})</th>
+                  <th className="py-2.5 px-3">Valor Venta / m² (USD)</th>
                   <th className="py-2.5 px-3">Estado</th>
                 </tr>
               </thead>
               <tbody>
-                {puntosGrafico.map((p, i) => (
+                {[...puntosGrafico].reverse().map((p, i) => (
                   <tr key={i} className={`border-b border-slate-200 ${p.esProyeccion ? 'bg-amber-50 font-bold' : 'bg-white'}`}>
-                    <td className="py-2.5 px-3">{p.etiqueta}</td>
-                    <td className="py-2.5 px-3">{monedaSel === 'PEN' ? 'S/' : '$'} {p.venta.toLocaleString('en-US')}</td>
-                    <td className="py-2.5 px-3">{monedaSel === 'PEN' ? 'S/' : '$'} {p.alquiler.toLocaleString('en-US')}</td>
-                    <td className="py-2.5 px-3">
+                    <td className="py-2 px-3">{p.etiqueta}</td>
+                    <td className="py-2 px-3">$ {p.venta.toLocaleString('en-US')}</td>
+                    <td className="py-2 px-3">
                       {p.esProyeccion ? (
                         <span className="bg-amber-200 text-amber-900 px-2 py-0.5 rounded text-[10px] uppercase">Proyección 1 Año</span>
                       ) : (
