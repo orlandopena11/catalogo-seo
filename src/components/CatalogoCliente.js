@@ -177,8 +177,9 @@ export default function CatalogoCliente({ propiedades = [], distritos = [] }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-slate-900">
-      <header className="bg-white border-b border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 sticky top-0 z-30 shadow-xs">
-        <div className="flex flex-wrap items-center gap-2">
+      <header className="bg-white border-b border-slate-200 px-3 py-2.5 flex flex-wrap items-center justify-between gap-1.5 sticky top-0 z-30 shadow-xs">
+        <div className="flex flex-wrap items-center gap-1.5">
+
         <Link href="/" className="flex items-center mr-1 shrink-0" title="Inicio - Inmobiliaria Orlando Peña">
           <img
             src="/logo.jpg"
@@ -535,10 +536,11 @@ export default function CatalogoCliente({ propiedades = [], distritos = [] }) {
               Iniciar sesión
             </Link>
           ) : (
-            <div className="bg-[#002e50] text-white h-9 px-3 rounded-lg flex items-center gap-2 text-xs font-semibold">
-              <span title={usuarioSesion.email} className="truncate max-w-[120px]">
-                {usuarioSesion.email.split('@')[0]}
+            <div className="bg-[#002e50] text-white h-9 px-2.5 rounded-lg flex items-center gap-1.5 text-xs font-semibold">
+              <span title={usuarioSesion.email}>
+                {usuarioSesion.email.split('@')[0].slice(0, 7)}
               </span>
+
               <span className="bg-[#ffb91d] text-[#002e50] px-2 py-0.5 rounded text-[10px] font-extrabold uppercase">
                 {permisosSesion?.nombres_rol || 'Usuario'}
               </span>
