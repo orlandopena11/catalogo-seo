@@ -211,9 +211,10 @@ export default function CatalogoCliente({ propiedades = [], distritos = [] }) {
                 {filtroOperacion === 'venta'
                   ? 'En venta'
                   : filtroOperacion === 'alquiler'
-                  ? 'Para el alquiler'
+                  ? 'Alquiler'
                   : 'Vendidas'}
               </span>
+
               <span>▾</span>
             </button>
 
@@ -243,7 +244,8 @@ export default function CatalogoCliente({ propiedades = [], distritos = [] }) {
                     }}
                   />
                   <span className="w-2.5 h-2.5 rounded-full bg-orange-600" />
-                  <span>Para el alquiler</span>
+                  <span>Alquiler</span>
+
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer p-1.5 rounded hover:bg-slate-50">
                   <input
@@ -508,12 +510,22 @@ export default function CatalogoCliente({ propiedades = [], distritos = [] }) {
         </div>
 
         <div className="flex items-center gap-2">
+          <a
+            href="https://sites.google.com/view/inmobiliariaensurco/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden xl:flex border border-slate-400 hover:border-[#006aff] hover:text-[#006aff] bg-white text-slate-900 text-xs font-bold px-3.5 h-9 rounded-lg items-center transition"
+          >
+            Nosotros
+          </a>
+
           <Link
             href="/socios"
             className="border border-slate-400 hover:border-[#006aff] hover:text-[#006aff] bg-white text-slate-900 text-xs font-bold px-3.5 h-9 rounded-lg flex items-center transition"
           >
             Anunciar
           </Link>
+
 
           {!usuarioSesion ? (
             <Link
@@ -578,13 +590,15 @@ export default function CatalogoCliente({ propiedades = [], distritos = [] }) {
               <span className="flex items-center gap-1">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#002e50] inline-block" /> En venta
               </span>
+
               <span className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-full bg-orange-600 inline-block" /> Para el alquiler
+                <span className="w-2.5 h-2.5 rounded-full bg-orange-600 inline-block" /> Alquiler
               </span>
               <span className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-600 inline-block" /> Vendidas
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" /> Vendido
               </span>
             </div>
+
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -592,6 +606,111 @@ export default function CatalogoCliente({ propiedades = [], distritos = [] }) {
               <TarjetaPropiedad key={prop.propiedad_id} prop={prop} />
             ))}
           </div>
+
+          <footer className="mt-12 pt-8 pb-4 border-t border-slate-200 text-xs text-slate-600">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
+              <div>
+                <h3 className="font-extrabold text-slate-900 uppercase tracking-wider mb-3">
+                  Inmobiliaria Orlando Peña
+                </h3>
+                <ul className="space-y-2">
+                  <li>
+                    <a
+                      href="https://sites.google.com/view/inmobiliariaensurco/quienes-somos"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-[#006aff] hover:underline"
+                    >
+                      Quiénes Somos
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="https://sites.google.com/view/inmobiliariaensurco/servicios"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-[#006aff] hover:underline"
+                    >
+                      Nuestros Servicios
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="https://casasenventasurco.blogspot.com/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-[#006aff] hover:underline"
+                    >
+                      Artículos y Guías Inmobiliarias
+                    </a>
+                  </li>
+                </ul>
+              </div>
+
+              <div>
+                <h3 className="font-extrabold text-slate-900 uppercase tracking-wider mb-3">
+                  Servicios Especializados
+                </h3>
+                <ul className="space-y-2">
+                  <li>
+                    <a
+                      href="https://sites.google.com/view/inmobiliariaensurco/servicios/valorizacion-comercial"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-[#006aff] hover:underline"
+                    >
+                      Valorización Comercial
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="https://sites.google.com/view/inmobiliariaensurco/servicios/proyectos-de-estreno-y-casas-a-la-medida"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-[#006aff] hover:underline"
+                    >
+                      Proyectos de Estreno y Casas a la Medida
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="https://sites.google.com/view/inmobiliariaensurco/servicios/venta-de-inmuebles-de-segundo-uso"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-[#006aff] hover:underline"
+                    >
+                      Venta de Inmuebles de Segundo Uso
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="https://sites.google.com/view/inmobiliariaensurco/servicios/impuestos-de-compra-y-venta"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-[#006aff] hover:underline"
+                    >
+                      Impuestos de Compra y Venta
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="https://sites.google.com/view/inmobiliariaensurco/servicios/agenda-tu-cita-inmobiliaria"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-[#006aff] hover:underline font-semibold text-[#006aff]"
+                    >
+                      Agenda tu Cita Inmobiliaria →
+                    </a>
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-slate-100 flex flex-wrap justify-between items-center gap-2 text-[11px] text-slate-500">
+              <span>© {new Date().getFullYear()} Inmobiliaria Orlando Peña & Partners.</span>
+              <span>Agente Inmobiliario Certificado MVCS: 16180-PN-MVCS</span>
+            </div>
+          </footer>
         </section>
       </div>
     </div>
