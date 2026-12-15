@@ -18,8 +18,14 @@ export default function MapaInteractivo({ propiedades = [], centro = [-12.118, -
         instanceRef.current = null;
       }
 
-      const map = L.map(mapRef.current).setView(centro, zoom);
+      const map = L.map(mapRef.current, {
+        zoomAnimation: false,
+        fadeAnimation: false,
+        markerZoomAnimation: false,
+        inertia: false,
+      }).setView(centro, zoom, { animate: false });
       instanceRef.current = map;
+
 
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '© OpenStreetMap',
@@ -123,8 +129,10 @@ export default function MapaInteractivo({ propiedades = [], centro = [-12.118, -
       });
 
       if (bounds.length > 1) {
-        map.fitBounds(bounds, { padding: [40, 40] });
+        const margen = 40;
+        map.fitBounds(bounds, { padding: [margen, margen], animate: false });
       }
+
     }
 
     cargarMapa();
@@ -132,10 +140,12 @@ export default function MapaInteractivo({ propiedades = [], centro = [-12.118, -
     return () => {
       cancelado = true;
       if (instanceRef.current) {
+        instanceRef.current.stop();
         instanceRef.current.remove();
         instanceRef.current = null;
       }
     };
+
   }, [propiedades, centro, zoom]);
 
   return <div ref={mapRef} className="w-full h-full z-0" />;

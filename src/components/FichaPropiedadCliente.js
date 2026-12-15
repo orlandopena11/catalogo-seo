@@ -85,8 +85,9 @@ export default function FichaPropiedadCliente({ prop, fotos, whatsapp, tasacione
   const [agenteEmail, setAgenteEmail] = useState('');
   const [agenteTelefono, setAgenteTelefono] = useState('');
   const [agenteMensaje, setAgenteMensaje] = useState(
-    `Yo estoy interesado en ${prop.direccion || prop.titulo}.`
+    `Quiero que me contacte un agente para que me haga el servicio de buscar propiedades muy similares a la de ${prop.direccion || prop.titulo}.`
   );
+
   const [enviandoAgente, setEnviandoAgente] = useState(false);
 
   const [bannerExito, setBannerExito] = useState('');

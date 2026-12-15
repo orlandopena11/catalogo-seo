@@ -2,6 +2,8 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
+import HeaderPrincipal from '@/components/HeaderPrincipal';
+
 import { supabase, crearSlug } from '@/lib/supabase';
 import TarjetaPropiedad from '@/components/TarjetaPropiedad';
 import MapaInteractivo from '@/components/MapaInteractivo';
@@ -26,10 +28,16 @@ const TIPOS_LISTADO = [
   'Embargos',
 ];
 
-export default function CatalogoCliente({ propiedades = [], distritos = [] }) {
-  const [busqueda, setBusqueda] = useState('');
-  const [filtroOperacion, setFiltroOperacion] = useState('venta');
+export default function CatalogoCliente({
+  propiedades = [],
+  distritos = [],
+  busquedaInicial = '',
+  operacionInicial = 'venta',
+}) {
+  const [busqueda, setBusqueda] = useState(busquedaInicial);
+  const [filtroOperacion, setFiltroOperacion] = useState(operacionInicial);
   const [precioMin, setPrecioMin] = useState('');
+
   const [precioMax, setPrecioMax] = useState('');
   const [minDorms, setMinDorms] = useState(0);
   const [minBanos, setMinBanos] = useState(0);
@@ -42,7 +50,16 @@ export default function CatalogoCliente({ propiedades = [], distritos = [] }) {
   const [permisosSesion, setPermisosSesion] = useState(null);
 
   useEffect(() => {
+    setFiltroOperacion(operacionInicial);
+  }, [operacionInicial]);
+
+  useEffect(() => {
+    setBusqueda(busquedaInicial);
+  }, [busquedaInicial]);
+
+  useEffect(() => {
     let activo = true;
+
 
     async function cargarSesionYPermisos(session) {
       const user = session?.user || null;
@@ -177,29 +194,23 @@ export default function CatalogoCliente({ propiedades = [], distritos = [] }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-slate-900">
-      <header className="bg-white border-b border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 sticky top-0 z-30 shadow-xs">
-        <div className="flex flex-wrap items-center gap-2">
-        <Link href="/" className="flex items-center mr-1 shrink-0" title="Inicio - Inmobiliaria Orlando Peña">
-          <img
-            src="/logo.jpg"
-            alt="Inmobiliaria Orlando Peña"
-            className="h-10 w-10 object-contain rounded"
-          />
-        </Link>
+      <HeaderPrincipal />
+      <header className="bg-white border-b border-slate-200 px-4 py-2.5 flex items-center sticky top-16 z-30 shadow-xs">
+        <div className="w-full max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
 
           <input
             type="text"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
             placeholder="Dirección, ciudad o distrito..."
-            className="border border-slate-300 rounded-md px-3 h-9 text-xs w-48 sm:w-56 focus:outline-none focus:border-[#006aff]"
+            className="border border-slate-300 rounded-md px-3.5 h-10 text-sm flex-1 min-w-[220px] max-w-sm focus:outline-none focus:border-[#006aff]"
           />
 
           <div className="relative">
             <button
               type="button"
               onClick={() => setPanelAbierto(panelAbierto === 'op' ? null : 'op')}
-              className={`border rounded-md px-3 h-9 text-xs font-bold flex items-center gap-1.5 transition ${
+              className={`border rounded-md px-4 h-10 text-sm font-bold flex items-center gap-1.5 transition ${
                 filtroOperacion === 'vendidas'
                   ? 'border-amber-600 text-amber-700 bg-amber-50'
                   : filtroOperacion === 'alquiler'
@@ -207,13 +218,15 @@ export default function CatalogoCliente({ propiedades = [], distritos = [] }) {
                   : 'border-[#006aff] text-[#006aff] bg-blue-50'
               }`}
             >
+
               <span>
                 {filtroOperacion === 'venta'
                   ? 'En venta'
                   : filtroOperacion === 'alquiler'
-                  ? 'Para el alquiler'
+                  ? 'Alquiler'
                   : 'Vendidas'}
               </span>
+
               <span>▾</span>
             </button>
 
@@ -243,7 +256,8 @@ export default function CatalogoCliente({ propiedades = [], distritos = [] }) {
                     }}
                   />
                   <span className="w-2.5 h-2.5 rounded-full bg-orange-600" />
-                  <span>Para el alquiler</span>
+                  <span>Alquiler</span>
+
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer p-1.5 rounded hover:bg-slate-50">
                   <input
@@ -263,10 +277,11 @@ export default function CatalogoCliente({ propiedades = [], distritos = [] }) {
           </div>
 
           <div className="relative">
-            <button
+          <button
               type="button"
               onClick={() => setPanelAbierto(panelAbierto === 'precio' ? null : 'precio')}
-              className={`border rounded-md px-3 h-9 text-xs font-semibold transition ${
+              className={`border rounded-md px-4 h-10 text-sm font-semibold transition ${
+
                 precioMin || precioMax
                   ? 'border-[#006aff] text-[#006aff] bg-blue-50'
                   : 'border-slate-300 hover:border-slate-500 text-slate-800 bg-white'
@@ -315,10 +330,11 @@ export default function CatalogoCliente({ propiedades = [], distritos = [] }) {
           </div>
 
           <div className="relative">
-            <button
+          <button
               type="button"
               onClick={() => setPanelAbierto(panelAbierto === 'hab' ? null : 'hab')}
-              className={`border rounded-md px-3 h-9 text-xs font-semibold transition ${
+              className={`border rounded-md px-4 h-10 text-sm font-semibold transition ${
+
                 minDorms > 0 || minBanos > 0
                   ? 'border-[#006aff] text-[#006aff] bg-blue-50'
                   : 'border-slate-300 hover:border-slate-500 text-slate-800 bg-white'
@@ -374,10 +390,11 @@ export default function CatalogoCliente({ propiedades = [], distritos = [] }) {
           </div>
 
           <div className="relative">
-            <button
+          <button
               type="button"
               onClick={() => setPanelAbierto(panelAbierto === 'tipo' ? null : 'tipo')}
-              className={`border rounded-md px-3 h-9 text-xs font-semibold transition ${
+              className={`border rounded-md px-4 h-10 text-sm font-semibold transition ${
+
                 tiposSeleccionados.length < TIPOS_INMUEBLE.length
                   ? 'border-[#006aff] text-[#006aff] bg-blue-50'
                   : 'border-slate-300 hover:border-slate-500 text-slate-800 bg-white'
@@ -425,10 +442,11 @@ export default function CatalogoCliente({ propiedades = [], distritos = [] }) {
           </div>
 
           <div className="relative">
-            <button
+          <button
               type="button"
               onClick={() => setPanelAbierto(panelAbierto === 'mas' ? null : 'mas')}
-              className={`border rounded-md px-3 h-9 text-xs font-semibold transition ${
+              className={`border rounded-md px-4 h-10 text-sm font-semibold transition ${
+
                 listadosSeleccionados.length < TIPOS_LISTADO.length || minEstac > 0 || soloTour3D
                   ? 'border-[#006aff] text-[#006aff] bg-blue-50'
                   : 'border-slate-300 hover:border-slate-500 text-slate-800 bg-white'
@@ -507,65 +525,12 @@ export default function CatalogoCliente({ propiedades = [], distritos = [] }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Link
-            href="/socios"
-            className="border border-slate-400 hover:border-[#006aff] hover:text-[#006aff] bg-white text-slate-900 text-xs font-bold px-3.5 h-9 rounded-lg flex items-center transition"
-          >
-            Anunciar
-          </Link>
 
-          {!usuarioSesion ? (
-            <Link
-              href="/login"
-              className="bg-[#006aff] hover:bg-blue-700 text-white text-xs font-bold px-4 h-9 rounded-lg flex items-center transition"
-            >
-              Iniciar sesión
-            </Link>
-          ) : (
-            <div className="bg-[#002e50] text-white h-9 px-3 rounded-lg flex items-center gap-2 text-xs font-semibold">
-              <span title={usuarioSesion.email} className="truncate max-w-[120px]">
-                {usuarioSesion.email.split('@')[0]}
-              </span>
-              <span className="bg-[#ffb91d] text-[#002e50] px-2 py-0.5 rounded text-[10px] font-extrabold uppercase">
-                {permisosSesion?.nombres_rol || 'Usuario'}
-              </span>
-              {(permisosSesion?.permiso_insertar || permisosSesion?.permiso_modificar) && (
-                <Link
-                  href="/admin"
-                  className="bg-[#006aff] hover:bg-blue-600 text-white px-2.5 py-1 rounded font-bold text-[11px] transition"
-                >
-                  Mantenimiento
-                </Link>
-              )}
-              <button
-                type="button"
-                onClick={cerrarSesionHeader}
-                title="Cerrar sesión"
-                className="text-slate-300 hover:text-white font-bold ml-1 cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-          )}
-        </div>
       </header>
 
-      <nav className="bg-slate-50 border-b border-slate-200 px-4 py-2 flex items-center gap-2 overflow-x-auto text-xs">
-        <span className="text-slate-500 font-semibold shrink-0">Explorar distritos:</span>
-        {distritos.map((distrito) => (
-          <Link
-            key={distrito}
-            href={`/distrito/${crearSlug(distrito)}`}
-            className="whitespace-nowrap bg-white border border-slate-300 hover:border-[#006aff] hover:text-[#006aff] text-slate-700 font-medium px-2.5 py-1 rounded-full transition"
-          >
-            {distrito}
-          </Link>
-        ))}
-      </nav>
-
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12">
-        <div className="lg:col-span-5 xl:col-span-6 h-80 lg:h-[calc(100vh-101px)] lg:sticky lg:top-[101px] border-r border-slate-200 bg-slate-100">
+        <div className="lg:col-span-5 xl:col-span-6 h-80 lg:h-[calc(100vh-121px)] lg:sticky lg:top-[121px] border-r border-slate-200 bg-slate-100">
+
           <MapaInteractivo propiedades={filtradas} />
         </div>
 
@@ -578,13 +543,15 @@ export default function CatalogoCliente({ propiedades = [], distritos = [] }) {
               <span className="flex items-center gap-1">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#002e50] inline-block" /> En venta
               </span>
+
               <span className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-full bg-orange-600 inline-block" /> Para el alquiler
+                <span className="w-2.5 h-2.5 rounded-full bg-orange-600 inline-block" /> Alquiler
               </span>
               <span className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-600 inline-block" /> Vendidas
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" /> Vendido
               </span>
             </div>
+
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -592,6 +559,8 @@ export default function CatalogoCliente({ propiedades = [], distritos = [] }) {
               <TarjetaPropiedad key={prop.propiedad_id} prop={prop} />
             ))}
           </div>
+
+
         </section>
       </div>
     </div>

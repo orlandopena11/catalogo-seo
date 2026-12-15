@@ -1,5 +1,10 @@
 'use client';
 
+import ModalValidacionTipoCambio from '@/components/admin/ModalValidacionTipoCambio';
+import PanelSeguimientoCRM from '@/components/admin/PanelSeguimientoCRM';
+import PanelRecordatoriosSeguimiento from '@/components/admin/PanelRecordatoriosSeguimiento';
+
+
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -86,7 +91,24 @@ export default function AdminPanelPage() {
           query = query.eq('usuario_id_fk', usuario.id);
         } else if (tablaActiva === 'liquidacion_colaborador') {
           query = query.eq('colaborador_id_fk', usuario.id);
+        } else if (tablaActiva === 'asignacion_servicio_ejecucion') {
+          query = query.eq('prestador_usuario_id', usuario.id);
+        } else if (tablaActiva === 'contacte_agente') {
+
+          const { data: miAgente } = await supabase
+            .from('agente_inmobiliario')
+            .select('agente_id')
+            .eq('usuario_id_fk', usuario.id)
+            .maybeSingle();
+          if (!miAgente?.agente_id) {
+            setFilas([]);
+            setCargandoTabla(false);
+            return;
+          }
+          query = query.eq('agente_id_fk', miAgente.agente_id);
         } else if (
+
+
           tablaActiva === 'caracteristica_propiedad' ||
           tablaActiva === 'visita' ||
           tablaActiva === 'simulacion_hipotecaria'
@@ -184,8 +206,11 @@ export default function AdminPanelPage() {
     Boolean(permisos?.permiso_eliminar);
 
     return (
-        <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col">
-          <header className="bg-[#002e50] text-white px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30 shadow-md">
+      <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col">
+        <ModalValidacionTipoCambio />
+        <header className="bg-[#002e50] text-white px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30 shadow-md">
+
+
             <div className="flex items-center gap-3">
               <Link
                 href="/"
@@ -224,11 +249,12 @@ export default function AdminPanelPage() {
                   setTablaActiva(key);
                   setFiltroTexto('');
                 }}
-                className={`whitespace-nowrap px-3.5 py-3 text-xs font-bold border-b-2 transition cursor-pointer ${
+                className={`whitespace-nowrap px-4 py-3 text-sm font-bold border-b-2 transition cursor-pointer ${
                   tablaActiva === key
                     ? 'border-[#006aff] text-[#006aff]'
                     : 'border-transparent text-slate-600 hover:text-slate-900'
                 }`}
+
               >
                 {cfg.titulo}
               </button>
@@ -237,9 +263,10 @@ export default function AdminPanelPage() {
 
           <main className="p-4 sm:p-6 max-w-7xl w-full mx-auto flex-1 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg sm:text-xl font-extrabold text-[#002e50]">
-            {configActual.titulo} ({filasFiltradas.length})
+        <h2 className="text-lg sm:text-xl font-extrabold text-[#002e50]">
+            {configActual.titulo} {!configActual.esVistaPersonalizada ? `(${filasFiltradas.length})` : ''}
           </h2>
+
 
           <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
             {!configActual.esVistaPersonalizada && (
@@ -268,8 +295,17 @@ export default function AdminPanelPage() {
         </div>
 
         {configActual.esVistaPersonalizada ? (
-          <GraficoEvolucionM2 />
+          tablaActiva === 'crm_seguimiento' ? (
+            <PanelSeguimientoCRM />
+          ) : tablaActiva === 'crm_recordatorios' ? (
+            <PanelRecordatoriosSeguimiento />
+          ) : (
+            <GraficoEvolucionM2 />
+          )
         ) : cargandoTabla ? (
+
+
+
           <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
             Cargando datos...
           </div>
@@ -278,31 +314,32 @@ export default function AdminPanelPage() {
             No hay registros disponibles para mostrar en esta sección.
           </div>
         ) : (
-          <div className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
+          <div className="bg-white border border-slate-200 rounded-xl shadow-xs max-h-[65vh] overflow-x-auto overflow-y-auto">
+            <table className="w-full text-left border-collapse text-sm">
+            <thead className="sticky top-0 z-10">
                 <tr className="bg-[#002e50] text-white">
-                  {columnasVisibles.slice(0, 8).map((col) => (
-                    <th key={col.nombre} className="py-3 px-3 whitespace-nowrap font-bold">
+                  {columnasVisibles.slice(0, 10).map((col) => (
+                    <th key={col.nombre} className="py-3.5 px-3.5 whitespace-nowrap font-bold">
                       {col.label}
                     </th>
                   ))}
                   {(puedeEditar || puedeEliminar) && (
-                    <th className="py-3 px-3 text-right whitespace-nowrap font-bold">Acciones</th>
+                    <th className="py-3.5 px-3.5 text-right whitespace-nowrap font-bold">Acciones</th>
                   )}
                 </tr>
               </thead>
               <tbody>
                 {filasFiltradas.map((fila, idx) => (
                   <tr key={fila[configActual.pk] || idx} className="border-b border-slate-200 hover:bg-slate-50">
-                    {columnasVisibles.slice(0, 8).map((col) => (
-                      <td key={col.nombre} className="py-2.5 px-3 max-w-[200px] truncate">
+                    {columnasVisibles.slice(0, 10).map((col) => (
+                      <td key={col.nombre} className="py-3 px-3.5 max-w-[240px] truncate">
                         {String(fila[col.nombre] ?? '—')}
                       </td>
                     ))}
+
                     {(puedeEditar || puedeEliminar) && (
-                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
+                      <td className="py-3 px-3.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-2">
                           {puedeEditar && (
                             <button
                               type="button"
@@ -310,7 +347,7 @@ export default function AdminPanelPage() {
                                 setRegistroEditar(fila);
                                 setModalAbierto(true);
                               }}
-                              className="bg-[#006aff] hover:bg-blue-700 text-white font-bold px-2.5 py-1 rounded text-[11px] cursor-pointer"
+                              className="bg-[#006aff] hover:bg-blue-700 text-white font-bold px-3 py-1.5 rounded text-xs cursor-pointer"
                             >
                               Editar
                             </button>
@@ -319,7 +356,7 @@ export default function AdminPanelPage() {
                             <button
                               type="button"
                               onClick={() => manejarEliminar(fila)}
-                              className="bg-red-600 hover:bg-red-700 text-white font-bold px-2.5 py-1 rounded text-[11px] cursor-pointer"
+                              className="bg-red-600 hover:bg-red-700 text-white font-bold px-3 py-1.5 rounded text-xs cursor-pointer"
                             >
                               Eliminar
                             </button>
@@ -332,6 +369,7 @@ export default function AdminPanelPage() {
               </tbody>
             </table>
           </div>
+
         )}
       </main>
 

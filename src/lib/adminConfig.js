@@ -99,11 +99,29 @@ export const CONFIGURACION_TABLAS_CRUD = {
       { nombre: 'telefono', label: 'Teléfono Agente', tipo: 'text' },
       { nombre: 'licencia', label: 'Licencia MVCS', tipo: 'text' },
       { nombre: 'zona_servicio', label: 'Zona Servicio', tipo: 'text' },
+      { nombre: 'foto', label: 'Foto (archivo)', tipo: 'text' },
+      { nombre: 'descripcion', label: 'Descripción / Experiencia', tipo: 'text' },
       { nombre: 'prioridad', label: 'Prioridad', tipo: 'number' },
       { nombre: 'leads', label: 'Máximo Leads', tipo: 'number' },
       { nombre: 'leads_recibidos', label: 'Leads Recibidos', tipo: 'number' },
     ],
   },
+  contacte_agente: {
+    titulo: 'Solicitudes a Agentes',
+    pk: 'contacte_id',
+    campos: [
+      { nombre: 'agente_id_fk', label: 'Agente ID', tipo: 'text' },
+      { nombre: 'nombre', label: 'Nombre Interesado', tipo: 'text', requerido: true },
+      { nombre: 'apellidos', label: 'Apellidos', tipo: 'text' },
+      { nombre: 'email_interesado', label: 'Correo Interesado', tipo: 'email', requerido: true },
+      { nombre: 'telefono', label: 'Teléfono', tipo: 'text' },
+      { nombre: 'estado_lead', label: 'Estado Lead', tipo: 'text' },
+      { nombre: 'estado_visita', label: 'Estado Visita', tipo: 'text' },
+      { nombre: 'tipo_visita', label: 'Tipo Visita', tipo: 'text' },
+      { nombre: 'fecha_contacte', label: 'Fecha Contacto', tipo: 'text' },
+    ],
+  },
+
   colaboradores: {
     titulo: 'Colaboradores',
     tablaOrigen: 'vw_colaboradores_detalle',
@@ -125,6 +143,22 @@ export const CONFIGURACION_TABLAS_CRUD = {
       { nombre: 'estado_cuenta', label: 'Estado Cuenta', tipo: 'select', opciones: ['activo', 'pendiente', 'suspendido'], requerido: true },
     ],
   },
+  prestamista: {
+    titulo: 'Socios Prestamistas (Bancos / Cajas)',
+    pk: 'prestamista_id',
+    soloAdmin: true,
+    campos: [
+      { nombre: 'prestamista_id', label: 'ID Prestamista', tipo: 'text', soloTabla: true },
+      { nombre: 'nombre', label: 'Nombre Entidad / Ejecutivo', tipo: 'text', requerido: true },
+      { nombre: 'tipo_prestamista', label: 'Tipo Entidad Financiera', tipo: 'select', requerido: true },
+      { nombre: 'correo', label: 'Correo Ejecutivo (Recibe derivaciones)', tipo: 'email', requerido: true },
+      { nombre: 'telefono', label: 'Teléfono / WhatsApp', tipo: 'text' },
+      { nombre: 'sitio_web', label: 'Sitio Web', tipo: 'text' },
+      { nombre: 'porcentaje_comision', label: '% Comisión (Decimal, ej: 0.015 = 1.5%)', tipo: 'number' },
+      { nombre: 'monto_fijo_comision_usd', label: 'Bono Fijo Comisión (USD)', tipo: 'number' },
+    ],
+  },
+
   usuario_autenticado: {
     titulo: 'Usuarios y Socios',
     pk: 'usuario_id',
@@ -134,10 +168,11 @@ export const CONFIGURACION_TABLAS_CRUD = {
       { nombre: 'apellido', label: 'Apellido', tipo: 'text', requerido: true },
       { nombre: 'correo', label: 'Correo Electrónico', tipo: 'email', requerido: true },
       { nombre: 'telefono', label: 'Teléfono', tipo: 'text' },
-      { nombre: 'rol_id_fk', label: 'Rol ID (3:Prop, 4:Agente, 5:Cerr, 6:Arrend, 8:Admin, 9:Financ, 10:Anunc, 12:Colab)', tipo: 'number', requerido: true },
+      { nombre: 'rol_id_fk', label: 'Rol ID (3:Prop, 4:Agente, 5:Cerr, 6:Arrend, 8:Admin, 9:Financ, 10:Anunc, 12:Colab, 13:Prestador)', tipo: 'number', requerido: true },
       { nombre: 'estado_cuenta', label: 'Estado Cuenta', tipo: 'select', opciones: ['activo', 'pendiente', 'suspendido'] },
     ],
   },
+
   visita: {
     titulo: 'Solicitudes de Tours / Visitas',
     pk: 'visita_id',
@@ -168,4 +203,85 @@ export const CONFIGURACION_TABLAS_CRUD = {
     esVistaPersonalizada: true,
     campos: [],
   },
+  crm_seguimiento: {
+    titulo: 'Seguimiento CRM (Leads)',
+    soloAdmin: true,
+    esVistaPersonalizada: true,
+    campos: [],
+  },
+  crm_recordatorios: {
+    titulo: 'Recordatorios y Seguimiento',
+    soloAdmin: true,
+    esVistaPersonalizada: true,
+    campos: [],
+  },
+  asignacion_servicio_ejecucion: {
+    titulo: 'Servicios Asignados',
+    pk: 'id',
+    rolesPermitidos: new Array(8, 13),
+    campos: [
+      { nombre: 'oportunidad_id', label: 'ID Oportunidad CRM', tipo: 'text', requerido: true },
+      { nombre: 'prestador_usuario_id', label: 'ID Prestador Asignado', tipo: 'text', requerido: true },
+      { nombre: 'tipo_servicio', label: 'Tipo de Servicio', tipo: 'text' },
+      { nombre: 'fecha_asignacion', label: 'Fecha Asignación', tipo: 'datetime-local' },
+      { nombre: 'fecha_compromiso_entrega', label: 'Fecha Compromiso', tipo: 'datetime-local' },
+      { nombre: 'fecha_entrega_real', label: 'Fecha Entrega Real', tipo: 'datetime-local' },
+      { nombre: 'estado_ejecucion', label: 'Estado Ejecución', tipo: 'select', opciones: new Array('pendiente', 'en_ejecucion', 'entregado', 'observado', 'cancelado') },
+      { nombre: 'entregable_url', label: 'URL Entregable / Informe', tipo: 'text' },
+      { nombre: 'observaciones_ejecucion', label: 'Observaciones Ejecución', tipo: 'text' },
+      { nombre: 'feedback_cliente', label: 'Feedback Cliente (CSAT)', tipo: 'select', opciones: new Array('Muy bueno', 'Bueno', 'Regular', 'Malo', 'Pesimo') },
+      { nombre: 'comentario_feedback', label: 'Comentario Feedback Cliente', tipo: 'text' },
+    ],
+  },
+  asignacion_prestamista_hipoteca: {
+    titulo: 'Derivaciones Hipotecarias (Bancos / Cajas)',
+    pk: 'id',
+    soloAdmin: true,
+    campos: [
+      { nombre: 'oportunidad_id', label: 'ID Oportunidad CRM', tipo: 'text', requerido: true },
+      { nombre: 'prestamista_id', label: 'ID Socio Prestamista', tipo: 'text', requerido: true },
+      { nombre: 'fecha_asignacion', label: 'Fecha Derivación', tipo: 'datetime-local' },
+      { nombre: 'estado_derivacion', label: 'Estado Derivación', tipo: 'select', opciones: new Array('pendiente', 'en_ejecucion', 'entregado', 'observado', 'cancelado') },
+      { nombre: 'monto_credito_aprobado_usd', label: 'Monto Crédito Aprobado (USD)', tipo: 'number' },
+      { nombre: 'porcentaje_comision_aplicado', label: '% Comisión Aplicado', tipo: 'number' },
+      { nombre: 'monto_comision_usd', label: 'Comisión Calculada (USD)', tipo: 'number' },
+      { nombre: 'comision_cobrada', label: 'Comisión Cobrada (true/false)', tipo: 'text' },
+      { nombre: 'resultado_detalle', label: 'Resultado / Detalle Banco', tipo: 'text' },
+      { nombre: 'feedback_cliente', label: 'Feedback Cliente (CSAT)', tipo: 'select', opciones: new Array('Muy bueno', 'Bueno', 'Regular', 'Malo', 'Pesimo') },
+      { nombre: 'comentario_feedback', label: 'Comentario Feedback Cliente', tipo: 'text' },
+    ],
+  },
+
+
+
+  configuracion_sistema: {
+    titulo: 'Parámetros Sistema (TC / UIT)',
+    pk: 'clave',
+    soloAdmin: true,
+    campos: [
+      { nombre: 'clave', label: 'Clave Parámetro', tipo: 'text', requerido: true },
+      { nombre: 'valor', label: 'Valor Numérico', tipo: 'number', requerido: true },
+      { nombre: 'unidad', label: 'Unidad', tipo: 'text' },
+      { nombre: 'descripcion', label: 'Descripción', tipo: 'text' },
+    ],
+  },
+  articulos_guia: {
+    titulo: 'Artículos Guía',
+    pk: 'id',
+    soloAdmin: true,
+    campos: [
+      { nombre: 'titulo', label: 'Título del Artículo', tipo: 'text', requerido: true },
+      { nombre: 'slug', label: 'Slug URL (ej: guia-compra-surco)', tipo: 'text', requerido: true },
+      { nombre: 'categoria', label: 'Categoría (LOV)', tipo: 'select', requerido: true },
+      { nombre: 'resumen', label: 'Resumen Corto', tipo: 'text' },
+      { nombre: 'contenido_html', label: 'Contenido HTML', tipo: 'textarea', requerido: true },
+      { nombre: 'imagen_portada_url', label: 'URL Imagen Portada', tipo: 'text' },
+      { nombre: 'tiempo_lectura_min', label: 'Minutos Lectura', tipo: 'number' },
+      { nombre: 'publicado', label: 'Publicado (LOV)', tipo: 'select' },
+    ],
+  },
+
 };
+
+
+

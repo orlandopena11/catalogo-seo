@@ -24,7 +24,14 @@ export default function ModalGenericoCrud({
   const [guardando, setGuardando] = useState(false);
 
   const [planes, setPlanes] = useState([]);
+  const [categoriasArticulos, setCategoriasArticulos] = useState([]);
+  const [opcionesSiNo, setOpcionesSiNo] = useState([]);
+  const [estadosLead, setEstadosLead] = useState([]);
+  const [tiposFinanciera, setTiposFinanciera] = useState([]);
   const [vouchers, setVouchers] = useState([]);
+
+
+
   const [nuevoVoucher, setNuevoVoucher] = useState({
     plan_id_fk: '',
     monto_pago: '',
@@ -47,10 +54,20 @@ export default function ModalGenericoCrud({
     const iniciales = {};
     (config?.campos || []).forEach((c) => {
       if (c.soloTabla) return;
-      iniciales[c.nombre] = registroEditar?.[c.nombre] ?? '';
+      const rawVal = registroEditar?.[c.nombre];
+      if (c.tipo === 'datetime-local' && rawVal) {
+        const d = new Date(rawVal);
+        if (!Number.isNaN(d.getTime())) {
+          const localLima = new Date(d.getTime() - 5 * 60 * 60 * 1000);
+          iniciales[c.nombre] = localLima.toISOString().slice(0, 16);
+          return;
+        }
+      }
+      iniciales[c.nombre] = rawVal ?? '';
     });
     setValores(iniciales);
   }, [config, registroEditar]);
+
 
   const cargarVouchersAnuncio = useCallback(async (anuncioId) => {
     if (!anuncioId) return;
@@ -65,7 +82,44 @@ export default function ModalGenericoCrud({
   useEffect(() => {
     let activo = true;
     async function cargarExtras() {
+      if (tabla === 'prestamista') {
+        const { data: resFin } = await supabase
+          .from('lov_tipo_financiera')
+          .select('nombre')
+          .order('nombre', { ascending: true });
+        if (activo) {
+          setTiposFinanciera((resFin || []).map((r) => r.nombre).filter(Boolean));
+        }
+      }
+
+      if (tabla === 'contacte_agente') {
+        const { data: resEstados, error: errEstados } = await supabase
+          .from('lov_estado_lead')
+          .select('estado_lead')
+          .order('estado_lead', { ascending: true });
+        if (errEstados) {
+          console.error('Error leyendo lov_estado_lead:', errEstados.message);
+        }
+        if (activo) {
+          setEstadosLead((resEstados || []).map((r) => r.estado_lead).filter(Boolean));
+        }
+      }
+
+
+
+      if (tabla === 'articulos_guia' && esAdmin) {
+        const [resCats, resSiNo] = await Promise.all([
+          supabase.from('lov_categoria_articulos').select('nombre').order('nombre', { ascending: true }),
+          supabase.from('lov_si_no').select('si_no'),
+        ]);
+        if (activo) {
+          setCategoriasArticulos((resCats.data || []).map((c) => c.nombre));
+          setOpcionesSiNo((resSiNo.data || []).map((s) => s.si_no));
+        }
+      }
+
       if (tabla === 'anuncio' && esAdmin) {
+
         const { data: rowsPlanes } = await supabase
           .from('lov_planes')
           .select('*')
@@ -188,10 +242,16 @@ export default function ModalGenericoCrud({
         if (c.soloTabla) return;
         if (c.soloAdmin && !esAdmin) return;
         let val = valores[c.nombre];
-        if (val === '') val = null;
+        if (val === '' || val === undefined) {
+          val = tabla === 'prestamista' && c.tipo === 'number' ? 0 : null;
+        }
         if (c.tipo === 'number' && val !== null) val = Number(val);
+        if (c.tipo === 'datetime-local' && val !== null) {
+          val = new Date(`${val}:00-05:00`).toISOString();
+        }
         payload[c.nombre] = val;
       });
+
 
       if (tabla === 'colaboradores') {
         if (!territorioColab.codigo_ubigeo_id_fk) {
@@ -201,12 +261,31 @@ export default function ModalGenericoCrud({
         payload.rol_id_fk = 12;
       }
 
-      payload.fecha_actualizacion = hoyIso;
+      const tablasSinAuditoriaClasica = [
+        'prestamista',
+        'asignacion_servicio_ejecucion',
+        'asignacion_prestamista_hipoteca',
+      ];
+
+      if (tabla === 'articulos_guia') {
+        payload.publicado = payload.publicado === 'Si' || payload.publicado === true;
+        payload.updated_at = new Date().toISOString();
+        if (esNuevo) {
+          payload.autor_id = usuarioActual?.id || null;
+        }
+      } else if (tabla === 'configuracion_sistema') {
+        payload.updated_at = new Date().toISOString();
+        payload.updated_by = usuarioActual?.id || null;
+      } else if (!tablasSinAuditoriaClasica.includes(tabla)) {
+        payload.fecha_actualizacion = hoyIso;
+        if (esNuevo) {
+          payload.creado_por = usuarioActual?.email || 'admin';
+          payload.fecha_creacion = hoyIso;
+        }
+      }
+
 
       if (esNuevo) {
-        payload.creado_por = usuarioActual?.email || 'admin';
-        payload.fecha_creacion = hoyIso;
-
         if (tabla === 'colaboradores' || tablaDestino === 'usuario_autenticado') {
           payload.usuario_id = crypto.randomUUID();
           payload.password_hash = 'Email-OTP-Flow';
@@ -217,6 +296,7 @@ export default function ModalGenericoCrud({
           payload.anuncio_id = `ANUN-${Math.floor(100 + Math.random() * 900)}`;
           payload.usuario_id_fk = payload.usuario_id_fk || usuarioActual?.id;
         }
+
 
         const { error } = await supabase.from(tablaDestino).insert([payload]);
         if (error) throw error;
@@ -290,7 +370,70 @@ export default function ModalGenericoCrud({
                     {campo.label} {campo.requerido ? '*' : ''}
                   </label>
 
-                  {tabla === 'anuncio' && campo.nombre === 'plan_id_fk' ? (
+                  {tabla === 'prestamista' && campo.nombre === 'tipo_prestamista' ? (
+                    <select
+                      value={valores[campo.nombre] ?? ''}
+                      required={campo.requerido}
+                      onChange={(e) => manejarCambio(campo.nombre, e.target.value)}
+                      className="w-full h-10 border border-slate-300 rounded-lg px-2.5 bg-white"
+                    >
+                      <option value="">-- Seleccionar Tipo Entidad --</option>
+                      {tiposFinanciera.map((tf) => (
+                        <option key={tf} value={tf}>
+                          {tf}
+                        </option>
+                      ))}
+                    </select>
+                  ) : tabla === 'contacte_agente' && campo.nombre === 'estado_lead' ? (
+                    <select
+                      value={valores[campo.nombre] ?? ''}
+                      required={campo.requerido}
+                      onChange={(e) => manejarCambio(campo.nombre, e.target.value)}
+                      className="w-full h-10 border border-slate-300 rounded-lg px-2.5 bg-white"
+                    >
+                      <option value="">-- Seleccionar Estado --</option>
+                      {estadosLead.map((est) => (
+                        <option key={est} value={est}>
+                          {est}
+                        </option>
+                      ))}
+                    </select>
+                  ) : tabla === 'articulos_guia' && campo.nombre === 'categoria' ? (
+
+                    <select
+                      value={valores[campo.nombre] ?? ''}
+                      required={campo.requerido}
+                      onChange={(e) => manejarCambio(campo.nombre, e.target.value)}
+                      className="w-full h-10 border border-slate-300 rounded-lg px-2.5 bg-white"
+                    >
+                      <option value="">-- Seleccionar Categoría --</option>
+                      {categoriasArticulos.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+
+                  ) : tabla === 'articulos_guia' && campo.nombre === 'publicado' ? (
+                    <select
+                      value={
+                        valores.publicado === true
+                          ? opcionesSiNo.find((o) => o.toLowerCase() === 'si') || 'Si'
+                          : valores.publicado === false
+                          ? opcionesSiNo.find((o) => o.toLowerCase() === 'no') || 'No'
+                          : valores.publicado ?? ''
+                      }
+                      onChange={(e) => manejarCambio(campo.nombre, e.target.value)}
+                      className="w-full h-10 border border-slate-300 rounded-lg px-2.5 bg-white"
+                    >
+                      <option value="">-- Seleccionar --</option>
+                      {opcionesSiNo.map((op) => (
+                        <option key={op} value={op}>
+                          {op}
+                        </option>
+                      ))}
+                    </select>
+                  ) : tabla === 'anuncio' && campo.nombre === 'plan_id_fk' ? (
                     <select
                       value={valores[campo.nombre] ?? ''}
                       onChange={(e) => manejarCambio(campo.nombre, e.target.value)}
@@ -303,6 +446,14 @@ export default function ModalGenericoCrud({
                         </option>
                       ))}
                     </select>
+                  ) : campo.tipo === 'textarea' ? (
+                    <textarea
+                      rows={4}
+                      required={campo.requerido}
+                      value={valores[campo.nombre] ?? ''}
+                      onChange={(e) => manejarCambio(campo.nombre, e.target.value)}
+                      className="w-full border border-slate-300 rounded-lg p-2.5"
+                    />
                   ) : campo.tipo === 'select' ? (
                     <select
                       value={valores[campo.nombre] ?? ''}
@@ -327,6 +478,7 @@ export default function ModalGenericoCrud({
                       className="w-full h-10 border border-slate-300 rounded-lg px-3"
                     />
                   )}
+
                 </div>
               ))}
             </div>
