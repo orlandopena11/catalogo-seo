@@ -161,52 +161,86 @@ export default async function HomePage() {
         </section>
         <section className="bg-slate-50 border-y border-slate-200 py-14">
           <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-white border border-slate-200 rounded-2xl p-7 text-center shadow-xs flex flex-col justify-between">
+            <div className="bg-white border border-slate-200 hover:border-[#006aff] rounded-2xl overflow-hidden text-center shadow-xs hover:shadow-md transition flex flex-col justify-between group">
               <div>
-                <h2 className="text-xl font-extrabold text-slate-900">Comprar una casa</h2>
-                <p className="mt-2.5 text-sm text-slate-600">
-                  Un agente inmobiliario te brinda un desglose claro de costos y propiedades verificadas en Lima.
-                </p>
+                <div className="h-52 w-full overflow-hidden">
+                  <img
+                    src="/comprar-casa-lima.jpg"
+                    alt="Pareja recibiendo las llaves de su nueva casa moderna en venta en Lima"
+                    className="h-full w-full object-cover group-hover:scale-105 transition duration-300"
+                  />
+                </div>
+                <div className="p-7 pb-0">
+                  <h2 className="text-xl font-extrabold text-slate-900">Comprar una casa</h2>
+                  <p className="mt-2.5 text-sm text-slate-600">
+                    Un agente inmobiliario te brinda un desglose claro de costos y propiedades verificadas en Lima.
+                  </p>
+                </div>
               </div>
-              <Link
-                href="/agendar-cita"
-                className="mt-6 inline-block border border-[#006aff] text-[#006aff] hover:bg-blue-50 font-bold text-sm px-5 py-2.5 rounded-lg transition"
-              >
-                Encontrar un agente local
-              </Link>
+              <div className="p-7 pt-6">
+                <Link
+                  href="/buscar?operacion=venta"
+                  className="inline-block w-full border border-[#006aff] text-[#006aff] hover:bg-[#006aff] hover:text-white font-bold text-sm px-5 py-2.5 rounded-lg transition"
+                >
+                  Explorar casas en venta
+                </Link>
+              </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-2xl p-7 text-center shadow-xs flex flex-col justify-between">
+            <div className="bg-white border border-slate-200 hover:border-[#006aff] rounded-2xl overflow-hidden text-center shadow-xs hover:shadow-md transition flex flex-col justify-between group">
               <div>
-                <h2 className="text-xl font-extrabold text-slate-900">Alquile una casa</h2>
-                <p className="mt-2.5 text-sm text-slate-600">
-                  Explora departamentos, casas y oficinas disponibles en alquiler directamente en el mapa.
-                </p>
+                <div className="h-52 w-full overflow-hidden">
+                  <img
+                    src="/alquilar-casa-lima.jpg"
+                    alt="Pareja joven mudándose feliz a una casa moderna en alquiler en Lima"
+                    className="h-full w-full object-cover group-hover:scale-105 transition duration-300"
+                  />
+                </div>
+                <div className="p-7 pb-0">
+                  <h2 className="text-xl font-extrabold text-slate-900">Alquilar una casa</h2>
+                  <p className="mt-2.5 text-sm text-slate-600">
+                    Explora departamentos, casas y oficinas disponibles en alquiler directamente en el mapa.
+                  </p>
+                </div>
               </div>
-              <Link
-                href="/buscar?operacion=alquiler"
-                className="mt-6 inline-block border border-[#006aff] text-[#006aff] hover:bg-blue-50 font-bold text-sm px-5 py-2.5 rounded-lg transition"
-              >
-                Buscar alquileres
-              </Link>
+              <div className="p-7 pt-6">
+                <Link
+                  href="/buscar?operacion=alquiler"
+                  className="inline-block w-full border border-[#006aff] text-[#006aff] hover:bg-[#006aff] hover:text-white font-bold text-sm px-5 py-2.5 rounded-lg transition"
+                >
+                  Ver alquileres disponibles
+                </Link>
+              </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-2xl p-7 text-center shadow-xs flex flex-col justify-between">
+            <div className="bg-white border border-slate-200 hover:border-[#006aff] rounded-2xl overflow-hidden text-center shadow-xs hover:shadow-md transition flex flex-col justify-between group">
               <div>
-                <h2 className="text-xl font-extrabold text-slate-900">Vende una casa</h2>
-                <p className="mt-2.5 text-sm text-slate-600">
-                  Elige vender con un agente asociado o publicar tu propiedad con acompañamiento profesional.
-                </p>
+                <div className="h-52 w-full overflow-hidden">
+                  <img
+                    src="/vender-casa-lima.jpg"
+                    alt="Propietarios cerrando trato con agente inmobiliario para vender su casa en Lima"
+                    className="h-full w-full object-cover group-hover:scale-105 transition duration-300"
+                  />
+                </div>
+                <div className="p-7 pb-0">
+                  <h2 className="text-xl font-extrabold text-slate-900">Vende una casa</h2>
+                  <p className="mt-2.5 text-sm text-slate-600">
+                    Elige vender con un agente asociado o publicar tu propiedad con acompañamiento profesional.
+                  </p>
+                </div>
               </div>
-              <Link
-                href="/socios"
-                className="mt-6 inline-block border border-[#006aff] text-[#006aff] hover:bg-blue-50 font-bold text-sm px-5 py-2.5 rounded-lg transition"
-              >
-                Ver sus opciones
-              </Link>
+              <div className="p-7 pt-6">
+                <Link
+                  href="/vende"
+                  className="inline-block w-full border border-[#006aff] text-[#006aff] hover:bg-[#006aff] hover:text-white font-bold text-sm px-5 py-2.5 rounded-lg transition"
+                >
+                  Vender mi propiedad
+                </Link>
+              </div>
             </div>
           </div>
         </section>
+
 
         <section className="max-w-7xl mx-auto px-6 py-14">
           <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
