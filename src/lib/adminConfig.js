@@ -1,12 +1,56 @@
 export const ROL_ID_ADMIN = 8;
 
+export const MODULOS_ADMIN = [
+  {
+    id: 'inventario_ventas',
+    titulo: '1. Inventario, Proyectos y Ventas',
+    tablas: ['propiedad', 'proyectos_desarrolladores', 'caracteristica_propiedad', 'anuncio', 'tasacion_distrital_grafico'],
+  },
+  {
+    id: 'corretaje_agentes',
+    titulo: '2. Corretaje y CRM',
+    tablas: ['crm_seguimiento', 'crm_recordatorios', 'agente_inmobiliario', 'contacte_agente', 'visita'],
+  },
+  {
+    id: 'servicios_inmobiliarios',
+    titulo: '3. Servicios Inmobiliarios',
+    tablas: ['asignacion_servicio_ejecucion'],
+  },
+  {
+    id: 'financiamiento_hipotecas',
+    titulo: '4. Financiamiento e Hipotecas',
+    tablas: ['asignacion_prestamista_hipoteca', 'prestamista', 'simulacion_hipotecaria'],
+  },
+  {
+    id: 'colaboradores_planes',
+    titulo: '5. Colaboradores y Planes',
+    tablas: ['productividad_colaboradores', 'colaboradores', 'liquidacion_colaborador'],
+  },
+  {
+    id: 'alquileres_contratos',
+    titulo: '6. Alquileres y Contratos',
+    rolesPermitidos: new Array(8, 6),
+    tablas: ['gestion_alquileres_contratos'],
+  },
+  {
+    id: 'administracion_control',
+    titulo: '7. Administración y Control',
+    soloAdmin: true,
+    tablas: ['panel_ejecutivo_productividad', 'usuario_autenticado', 'articulos_guia', 'configuracion_sistema'],
+  },
+];
+
 export const CONFIGURACION_TABLAS_CRUD = {
   propiedad: {
     titulo: 'Propiedades (Esquema Completo)',
     pk: 'propiedad_id',
     campos: [
       { nombre: 'propiedad_id', label: 'ID Propiedad', tipo: 'text', requerido: true },
-      { nombre: 'usuario_id_fk', label: 'ID Usuario FK', tipo: 'text' },
+      { nombre: 'usuario_id_fk', label: 'ID Usuario Registrador FK', tipo: 'text' },
+      { nombre: 'propietario_nombre', label: 'Nombre Propietario Real (si captó Colab)', tipo: 'text' },
+      { nombre: 'propietario_correo', label: 'Correo Propietario Real (Leads)', tipo: 'email' },
+      { nombre: 'propietario_telefono', label: 'WhatsApp Propietario Real', tipo: 'text' },
+
       { nombre: 'tipo_propiedad', label: 'Tipo Propiedad', tipo: 'select', opciones: ['Casa', 'Departamento', 'Terreno', 'Local', 'Oficina', 'Edificio', 'Lote'] },
       { nombre: 'subtipo_propiedad', label: 'Subtipo Propiedad', tipo: 'text' },
       { nombre: 'titulo', label: 'Título de Anuncio', tipo: 'text', requerido: true },
@@ -41,7 +85,16 @@ export const CONFIGURACION_TABLAS_CRUD = {
       { nombre: 'vista', label: 'Vista', tipo: 'text' },
     ],
   },
+  proyectos_desarrolladores: {
+    titulo: 'Proyectos / Desarrolladores',
+    soloAdmin: true,
+    esVistaPersonalizada: true,
+    enPreparacion: true,
+    descripcionPreparacion: 'Módulo preparado según estándar PropTech internacional para gestionar constructoras, proyectos en planos/estreno, torres y unidades hijas vinculadas al inventario de ventas.',
+    campos: [],
+  },
   caracteristica_propiedad: {
+
     titulo: 'Características de Propiedad',
     pk: 'caracteristica_id',
     campos: [
@@ -72,12 +125,15 @@ export const CONFIGURACION_TABLAS_CRUD = {
   liquidacion_colaborador: {
     titulo: 'Liquidación Colaboradores',
     pk: 'liquidacion_id',
-    rolesPermitidos: [8, 12],
+    rolesPermitidos: new Array(8, 12),
     soloLecturaNoAdmin: true,
     campos: [
       { nombre: 'nombre_colaborador', label: 'Colaborador', tipo: 'text', soloAdmin: true },
+      { nombre: 'propiedad_id_fk', label: 'ID Propiedad', tipo: 'text' },
       { nombre: 'anuncio_id_fk', label: 'ID Anuncio', tipo: 'text' },
+      { nombre: 'oportunidad_id_fk', label: 'ID Oportunidad CRM', tipo: 'text', soloAdmin: true },
       { nombre: 'plan_id_fk', label: 'Plan Origen', tipo: 'text', soloAdmin: true },
+
       { nombre: 'concepto_comision', label: 'Concepto de Comisión', tipo: 'text' },
       { nombre: 'monto_base_operacion', label: 'Monto Cobrado (S/)', tipo: 'number', soloAdmin: true },
       { nombre: 'porcentaje_aplicado', label: '% Comisión', tipo: 'number', soloAdmin: true },
@@ -215,6 +271,26 @@ export const CONFIGURACION_TABLAS_CRUD = {
     esVistaPersonalizada: true,
     campos: [],
   },
+  productividad_colaboradores: {
+    titulo: 'Productividad y KPIs',
+    rolesPermitidos: new Array(8, 12),
+    esVistaPersonalizada: true,
+    campos: [],
+  },
+  gestion_alquileres_contratos: {
+    titulo: 'Contratos, Arrendatarios y Cobranzas',
+    rolesPermitidos: new Array(8, 6),
+    esVistaPersonalizada: true,
+    enPreparacion: true,
+    descripcionPreparacion: 'Módulo independiente de Property Management (Rol 6: Arrend y Admin) para administración recurrente: contratos de arrendamiento, cronogramas mensuales de renta, garantías, alertas de renovación y liquidación a propietarios.',
+    campos: [],
+  },
+  panel_ejecutivo_productividad: {
+    titulo: 'Panel Ejecutivo (Productividad y Cuotas)',
+    soloAdmin: true,
+    esVistaPersonalizada: true,
+    campos: [],
+  },
   asignacion_servicio_ejecucion: {
     titulo: 'Servicios Asignados',
     pk: 'id',
@@ -236,7 +312,8 @@ export const CONFIGURACION_TABLAS_CRUD = {
   asignacion_prestamista_hipoteca: {
     titulo: 'Derivaciones Hipotecarias (Bancos / Cajas)',
     pk: 'id',
-    soloAdmin: true,
+    rolesPermitidos: new Array(8, 9),
+
     campos: [
       { nombre: 'oportunidad_id', label: 'ID Oportunidad CRM', tipo: 'text', requerido: true },
       { nombre: 'prestamista_id', label: 'ID Socio Prestamista', tipo: 'text', requerido: true },

@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { supabase, crearSlug } from '@/lib/supabase';
+import PropiedadesCercanas from '@/components/propiedad/PropiedadesCercanas';
+
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://aohizylvnnrjhgplsods.supabase.co';
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_uNtOayIxxDaxozSL4uA7Qw_j8adfYS1';
@@ -806,7 +808,7 @@ export default function FichaPropiedadCliente({ prop, fotos, whatsapp, tasacione
                       <strong className="text-emerald-700">USD ${reporteSimulacion.ingresoMinimoSugerido.toLocaleString('en-US')}/mes</strong>
                     </div>
                     </div>
-                  <div className="bg-blue-50 border-t border-slate-200 px-5 py-3 flex justify-between items-center">
+                    <div className="bg-blue-50 border-t border-slate-200 px-5 py-3 flex justify-between items-center">
                     <span className="text-xs font-bold text-[#002e50]">Cuota Mensual Total (incluye seguros):</span>
                     <strong className="text-lg font-extrabold text-[#006aff]">
                       USD ${reporteSimulacion.cuotaMensualTotal.toLocaleString('en-US')}/mes
@@ -816,9 +818,20 @@ export default function FichaPropiedadCliente({ prop, fotos, whatsapp, tasacione
               )}
             </form>
           </div>
+
+          <div className="mt-8">
+            <PropiedadesCercanas
+              propiedadId={prop.propiedad_id}
+              latitud={prop.latitud}
+              longitud={prop.longitud}
+              distrito={prop.distrito}
+              tipoAnuncio={prop.tipo_anuncio}
+            />
+          </div>
         </div>
 
         <aside className="lg:col-span-4 bg-white border border-slate-200 p-6 rounded-xl shadow-md lg:sticky lg:top-6">
+
           <h3 className="text-lg font-bold text-slate-900 text-center mb-4">Contactar con la inmobiliaria</h3>
           <div className="flex flex-col gap-3">
             <button

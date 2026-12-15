@@ -9,10 +9,11 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { CONFIGURACION_TABLAS_CRUD, ROL_ID_ADMIN } from '@/lib/adminConfig';
+import { CONFIGURACION_TABLAS_CRUD, MODULOS_ADMIN, ROL_ID_ADMIN } from '@/lib/adminConfig';
 import ModalPropiedad from '@/components/admin/ModalPropiedad';
 import ModalGenericoCrud from '@/components/admin/ModalGenericoCrud';
 import GraficoEvolucionM2 from '@/components/admin/GraficoEvolucionM2';
+import GraficoProductividad from '@/components/admin/GraficoProductividad';
 
 export default function AdminPanelPage() {
   const router = useRouter();
@@ -20,7 +21,9 @@ export default function AdminPanelPage() {
   const [permisos, setPermisos] = useState(null);
   const [verificando, setVerificando] = useState(true);
 
+  const [moduloActivo, setModuloActivo] = useState('inventario_ventas');
   const [tablaActiva, setTablaActiva] = useState('propiedad');
+
   const [filas, setFilas] = useState([]);
   const [cargandoTabla, setCargandoTabla] = useState(false);
   const [filtroTexto, setFiltroTexto] = useState('');
@@ -67,14 +70,51 @@ export default function AdminPanelPage() {
     };
   }, [router]);
 
-  const pestanasDisponibles = useMemo(() => {
-    if (!permisos) return [];
-    return Object.entries(CONFIGURACION_TABLAS_CRUD).filter(([, cfg]) => {
+  const esTablaPermitida = useCallback(
+    (cfg) => {
+      if (!cfg) return false;
       if (cfg.soloAdmin && !esAdmin) return false;
       if (Array.isArray(cfg.rolesPermitidos) && !cfg.rolesPermitidos.includes(rolId)) return false;
       return true;
+    },
+    [esAdmin, rolId]
+  );
+
+  const modulosDisponibles = useMemo(() => {
+    if (!permisos) return new Array();
+    return MODULOS_ADMIN.filter((mod) => {
+      if (mod.soloAdmin && !esAdmin) return false;
+      if (Array.isArray(mod.rolesPermitidos) && !mod.rolesPermitidos.includes(rolId)) return false;
+      return mod.tablas.some((tKey) => esTablaPermitida(CONFIGURACION_TABLAS_CRUD[tKey]));
     });
-  }, [permisos, esAdmin, rolId]);
+  }, [permisos, esAdmin, rolId, esTablaPermitida]);
+
+  useEffect(() => {
+    if (modulosDisponibles.length === 0) return;
+    const existeModulo = modulosDisponibles.some((m) => m.id === moduloActivo);
+    const modActual = existeModulo
+      ? modulosDisponibles.find((m) => m.id === moduloActivo)
+      : modulosDisponibles[0];
+
+    if (!existeModulo) {
+      setModuloActivo(modActual.id);
+    }
+
+    const tablasValidas = modActual.tablas.filter((tKey) => esTablaPermitida(CONFIGURACION_TABLAS_CRUD[tKey]));
+    if (tablasValidas.length > 0 && !tablasValidas.includes(tablaActiva)) {
+      setTablaActiva(tablasValidas[0]);
+    }
+  }, [modulosDisponibles, moduloActivo, tablaActiva, esTablaPermitida]);
+
+  const pestanasDisponibles = useMemo(() => {
+    if (!permisos) return new Array();
+    const modActual = modulosDisponibles.find((m) => m.id === moduloActivo) || modulosDisponibles[0];
+    if (!modActual) return new Array();
+    return modActual.tablas
+      .filter((tKey) => esTablaPermitida(CONFIGURACION_TABLAS_CRUD[tKey]))
+      .map((tKey) => new Array(tKey, CONFIGURACION_TABLAS_CRUD[tKey]));
+  }, [permisos, modulosDisponibles, moduloActivo, esTablaPermitida]);
+
 
   const cargarDatosTabla = useCallback(async () => {
     if (!usuario || !permisos) return;
@@ -240,6 +280,30 @@ export default function AdminPanelPage() {
             </div>
           </header>
     
+          {/* NIVEL 1: UNIDADES DE NEGOCIO (MÓDULOS PRINCIPALES) */}
+          <nav className="bg-[#001f38] text-white px-4 sm:px-6 py-2 flex items-center gap-2 overflow-x-auto border-b border-slate-700">
+            {modulosDisponibles.map((mod) => (
+              <button
+                key={mod.id}
+                type="button"
+                onClick={() => {
+                  setModuloActivo(mod.id);
+                  const primeraTabla = mod.tablas.find((tKey) => esTablaPermitida(CONFIGURACION_TABLAS_CRUD[tKey]));
+                  if (primeraTabla) setTablaActiva(primeraTabla);
+                  setFiltroTexto('');
+                }}
+                className={`whitespace-nowrap px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                  moduloActivo === mod.id
+                    ? 'bg-[#ffb91d] text-[#002e50] shadow-xs'
+                    : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                }`}
+              >
+                {mod.titulo}
+              </button>
+            ))}
+          </nav>
+
+          {/* NIVEL 2: SUB-TABS DEL MÓDULO SELECCIONADO */}
           <nav className="bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center gap-1 overflow-x-auto">
             {pestanasDisponibles.map(([key, cfg]) => (
               <button
@@ -254,7 +318,6 @@ export default function AdminPanelPage() {
                     ? 'border-[#006aff] text-[#006aff]'
                     : 'border-transparent text-slate-600 hover:text-slate-900'
                 }`}
-
               >
                 {cfg.titulo}
               </button>
@@ -295,14 +358,27 @@ export default function AdminPanelPage() {
         </div>
 
         {configActual.esVistaPersonalizada ? (
-          tablaActiva === 'crm_seguimiento' ? (
+          configActual.enPreparacion ? (
+            <div className="bg-white border border-amber-200 rounded-xl p-8 text-center flex flex-col items-center gap-3 shadow-xs">
+              <span className="bg-amber-100 text-amber-800 text-xs font-extrabold px-3 py-1 rounded-full uppercase">
+                Arquitectura Lista · En Preparación
+              </span>
+              <h3 className="text-lg font-extrabold text-[#002e50]">{configActual.titulo}</h3>
+              <p className="text-sm text-slate-600 max-w-2xl">{configActual.descripcionPreparacion}</p>
+            </div>
+          ) : tablaActiva === 'crm_seguimiento' ? (
             <PanelSeguimientoCRM />
           ) : tablaActiva === 'crm_recordatorios' ? (
             <PanelRecordatoriosSeguimiento />
+          ) : tablaActiva === 'productividad_colaboradores' ? (
+            <GraficoProductividad usuarioActual={usuario} rolId={rolId} modoVista="colaboradores" />
+          ) : tablaActiva === 'panel_ejecutivo_productividad' ? (
+            <GraficoProductividad usuarioActual={usuario} rolId={rolId} modoVista="ejecutivo" />
           ) : (
             <GraficoEvolucionM2 />
           )
         ) : cargandoTabla ? (
+
 
 
 
@@ -329,8 +405,9 @@ export default function AdminPanelPage() {
                 </tr>
               </thead>
               <tbody>
-                {filasFiltradas.map((fila, idx) => (
-                  <tr key={fila[configActual.pk] || idx} className="border-b border-slate-200 hover:bg-slate-50">
+                    {filasFiltradas.map((fila, idx) => (
+                      <tr key={`${fila[configActual.pk] ?? 'row'}-${idx}`} className="border-b border-slate-200 hover:bg-slate-50">
+
                     {columnasVisibles.slice(0, 10).map((col) => (
                       <td key={col.nombre} className="py-3 px-3.5 max-w-[240px] truncate">
                         {String(fila[col.nombre] ?? '—')}
