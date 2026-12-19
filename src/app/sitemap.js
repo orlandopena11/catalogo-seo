@@ -29,9 +29,11 @@ export default async function sitemap() {
     { url: `${baseUrl}/servicios`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.85 },
     { url: `${baseUrl}/agendar-cita`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.8 },
     { url: `${baseUrl}/agentes`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.8 },
-    { url: `${baseUrl}/socios`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.8 },
-    { url: `${baseUrl}/guias`, lastModified: new Date(), changeFrequency: 'daily', priority: 0.85 },
+    { url: `${baseUrl}/socios`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.85 },
+    { url: `${baseUrl}/colaboradores`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.85 },
+    { url: `${baseUrl}/guias`, lastModified: new Date(), changeFrequency: 'daily', priority: 0.9 },
   ];
+
 
   const urlsPropiedades = listaPropiedades.map((prop) => ({
     url: `${baseUrl}/propiedad/${crearSlug(prop.titulo)}-${prop.propiedad_id}`,

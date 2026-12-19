@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import SelectorUbicacionPublico from '@/components/servicios/SelectorUbicacionPublico';
+import LogoFormulario from '@/components/ui/LogoFormulario';
+
 
 
 export default function FormularioValorizacion() {
@@ -113,7 +115,10 @@ export default function FormularioValorizacion() {
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-md">
+      <LogoFormulario />
+
       {errorMsg && (
+
         <div className="mb-4 rounded-lg bg-red-50 p-3 text-xs font-semibold text-red-700">{errorMsg}</div>
       )}
 

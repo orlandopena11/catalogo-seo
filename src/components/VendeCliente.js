@@ -3,6 +3,9 @@
 import Link from 'next/link';
 import { useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import LogoFormulario from '@/components/ui/LogoFormulario';
+
+
 
 
 export default function VendeCliente({
@@ -279,10 +282,14 @@ export default function VendeCliente({
 
         {agenteSeleccionado && (
           <form
-            onSubmit={enviarSolicitudAgente}
-            className="bg-white border border-[#006aff] rounded-2xl p-6 shadow-sm max-w-2xl"
-          >
-            <div className="flex items-center justify-between gap-2 mb-4">
+          onSubmit={enviarSolicitudAgente}
+          className="bg-white border border-[#006aff] rounded-2xl p-6 shadow-sm max-w-2xl"
+        >
+          <LogoFormulario />
+
+          <div className="flex items-center justify-between gap-2 mb-4">
+
+
               <h3 className="text-lg font-extrabold text-slate-900">
                 Solicitar contacto de {agenteSeleccionado.nombre} {agenteSeleccionado.apellido}
               </h3>
@@ -359,7 +366,11 @@ export default function VendeCliente({
             onSubmit={registrarPropietario}
             className="lg:col-span-7 bg-white text-slate-900 rounded-2xl p-6 shadow-sm"
           >
-            <h3 className="text-lg font-extrabold">Propietario que quiere vender</h3>
+            <LogoFormulario />
+
+            <h3 className="text-lg font-extrabold text-center">Propietario que quiere vender</h3>
+
+
             <p className="text-xs text-slate-600 mt-1">
               Registra tus datos para habilitar tu cuenta con perfil de propietario.
             </p>

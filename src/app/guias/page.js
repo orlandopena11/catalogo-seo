@@ -2,11 +2,36 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import HeaderPrincipal from '@/components/HeaderPrincipal';
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL || 'https://' + 'catalogo-seo' + '.' + 'vercel.app';
+
 export const metadata = {
-  title: 'Guías Inmobiliarias | Inmobiliaria Orlando Peña',
+  title: 'Guías y Consejos para Vender, Comprar o Alquilar Propiedades en Lima',
   description:
-    'Artículos prácticos sobre compra, venta, alquiler, hipotecas, impuestos e inversión inmobiliaria en Lima.',
+    'Guías prácticas para propietarios e inversionistas en Lima, Perú: requisitos para vender un departamento, impuesto a la renta SUNAT, alcabala, tasación Justiprecio y contratos de alquiler.',
+    keywords: [
+      'guía para vender departamento en Miraflores San Isidro Surco La Molina San Borja',
+      'consejos para vender propiedad en Lima Top y Lima Moderna',
+      'requisitos para vender una casa o departamento en Lima Perú',
+      'impuesto a la renta venta inmueble SUNAT y alcabala',
+      'consejos para alquilar departamento seguro en Lima',
+      'cómo tasar y valorizar mi propiedad en Lima',
+      'guías inmobiliarias para propietarios Perú',
+    ],
+  
+  alternates: {
+    canonical: '/guias',
+  },
+  openGraph: {
+    type: 'website',
+    locale: 'es_PE',
+    url: SITE_URL + '/guias',
+    title: 'Guías y Consejos Inmobiliarios para Propietarios en Lima',
+    description:
+      'Aprende a vender más rápido, calcular tus impuestos SUNAT y tomar mejores decisiones inmobiliarias en Lima.',
+  },
 };
+
 
 export default async function GuiasPage({ searchParams }) {
   const params = await searchParams;

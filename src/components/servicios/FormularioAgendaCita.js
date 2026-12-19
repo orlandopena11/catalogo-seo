@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import SelectorUbicacionPublico from '@/components/servicios/SelectorUbicacionPublico';
+import LogoFormulario from '@/components/ui/LogoFormulario';
+
 
 export default function FormularioAgendaCita() {
   const [serviciosCita, setServiciosCita] = useState([]);
@@ -129,7 +131,10 @@ export default function FormularioAgendaCita() {
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-md">
+      <LogoFormulario />
+
       <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">
+
         <strong>¿Por qué asegurar tu asesoría personalizada?</strong> Contar con un diagnóstico técnico,
         legal y comparativo real de tu zona te permite defender el <strong>justiprecio de tu propiedad</strong>,
         evitar descuentos innecesarios y cerrar una venta segura sin contratiempos notariales.

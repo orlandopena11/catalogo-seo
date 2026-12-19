@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import LogoFormulario from '@/components/ui/LogoFormulario';
+
+
 
 function calcularEscenario({
   precio,
@@ -452,12 +455,16 @@ export default function HipotecaCliente({
         </div>
       </section>
       <section ref={simuladorRef} className="max-w-5xl mx-auto px-6 scroll-mt-24">
-        <form
+      <form
           onSubmit={guardarSimulacion}
           noValidate
           className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm"
         >
+          <LogoFormulario />
+
           <div className="flex flex-wrap items-center justify-between gap-2 pb-5 border-b border-slate-100">
+
+
             <div>
               <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
                 Simulador Hipotecario Personalizado
