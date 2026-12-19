@@ -1,5 +1,7 @@
 import 'leaflet/dist/leaflet.css';
 import './globals.css';
+import { Analytics } from '@vercel/analytics/next';
+
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL || 'https://' + 'catalogo-seo' + '.' + 'vercel.app';
@@ -63,7 +65,9 @@ export default function RootLayout({ children }) {
     <html lang="es">
       <body className="bg-slate-50 text-slate-900 antialiased">
         {children}
+        <Analytics />
       </body>
     </html>
   );
 }
+
