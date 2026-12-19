@@ -14,8 +14,70 @@ import ModalPropiedad from '@/components/admin/ModalPropiedad';
 import ModalGenericoCrud from '@/components/admin/ModalGenericoCrud';
 import GraficoEvolucionM2 from '@/components/admin/GraficoEvolucionM2';
 import GraficoProductividad from '@/components/admin/GraficoProductividad';
+import GraficoAnaliticaInventario from '@/components/admin/GraficoAnaliticaInventario';
+
+
+function obtenerEstiloFilaPorEtapa(tabla, fila) {
+  if (tabla !== 'contacte_agente' && tabla !== 'visita') {
+    return { claseFila: 'hover:bg-slate-50', badgeClase: null };
+  }
+  const estado = String(fila?.estado_lead || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+
+  if (estado.includes('nuevo') || estado.includes('pendiente')) {
+    return {
+      claseFila: 'bg-sky-50/70 hover:bg-sky-100/80 border-l-4 border-l-sky-500',
+      badgeClase: 'bg-sky-100 text-sky-800 border border-sky-300',
+    };
+  }
+  if (estado.includes('proceso') || estado.includes('contact')) {
+    return {
+      claseFila: 'bg-amber-50/70 hover:bg-amber-100/80 border-l-4 border-l-amber-500',
+      badgeClase: 'bg-amber-100 text-amber-900 border border-amber-300',
+    };
+  }
+  if (estado.includes('calific')) {
+    return {
+      claseFila: 'bg-emerald-50/70 hover:bg-emerald-100/80 border-l-4 border-l-emerald-500',
+      badgeClase: 'bg-emerald-100 text-emerald-800 border border-emerald-300',
+    };
+  }
+  if (estado.includes('cerrad') || estado.includes('ganad')) {
+    return {
+      claseFila: 'bg-indigo-50/70 hover:bg-indigo-100/80 border-l-4 border-l-indigo-500',
+      badgeClase: 'bg-indigo-100 text-indigo-800 border border-indigo-300',
+    };
+  }
+  if (estado.includes('perdid') || estado.includes('cancel')) {
+    return {
+      claseFila: 'bg-rose-50/70 hover:bg-rose-100/80 border-l-4 border-l-rose-500',
+      badgeClase: 'bg-rose-100 text-rose-800 border border-rose-300',
+    };
+  }
+  return { claseFila: 'hover:bg-slate-50', badgeClase: null };
+}
+
+function formatearCeldaAdmin(colNombre, valor) {
+  if (valor === null || valor === undefined || valor === '') return '—';
+  const esFechaIso =
+    (colNombre.includes('fecha') || colNombre.includes('created_at')) &&
+    typeof valor === 'string' &&
+    /^\d{4}-\d{2}-\d{2}T/.test(valor);
+
+  if (esFechaIso) {
+    const d = new Date(valor);
+    if (!Number.isNaN(d.getTime())) {
+      return d.toLocaleString('es-PE', { timeZone: 'America/Lima' });
+    }
+  }
+  return String(valor);
+}
 
 export default function AdminPanelPage() {
+
   const router = useRouter();
   const [usuario, setUsuario] = useState(null);
   const [permisos, setPermisos] = useState(null);
@@ -374,9 +436,12 @@ export default function AdminPanelPage() {
             <GraficoProductividad usuarioActual={usuario} rolId={rolId} modoVista="colaboradores" />
           ) : tablaActiva === 'panel_ejecutivo_productividad' ? (
             <GraficoProductividad usuarioActual={usuario} rolId={rolId} modoVista="ejecutivo" />
+          ) : tablaActiva === 'analitica_inventario' ? (
+            <GraficoAnaliticaInventario usuarioActual={usuario} rolId={rolId} />
           ) : (
             <GraficoEvolucionM2 />
           )
+
         ) : cargandoTabla ? (
 
 
@@ -405,14 +470,28 @@ export default function AdminPanelPage() {
                 </tr>
               </thead>
               <tbody>
-                    {filasFiltradas.map((fila, idx) => (
-                      <tr key={`${fila[configActual.pk] ?? 'row'}-${idx}`} className="border-b border-slate-200 hover:bg-slate-50">
+                    {filasFiltradas.map((fila, idx) => {
+                      const estiloEtapa = obtenerEstiloFilaPorEtapa(tablaActiva, fila);
+                      return (
+                      <tr
+                        key={`${fila[configActual.pk] ?? 'row'}-${idx}`}
+                        className={`border-b border-slate-200 transition-colors ${estiloEtapa.claseFila}`}
+                      >
 
                     {columnasVisibles.slice(0, 10).map((col) => (
                       <td key={col.nombre} className="py-3 px-3.5 max-w-[240px] truncate">
-                        {String(fila[col.nombre] ?? '—')}
+                        {col.nombre === 'estado_lead' && estiloEtapa.badgeClase && fila[col.nombre] ? (
+                          <span
+                            className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-extrabold capitalize ${estiloEtapa.badgeClase}`}
+                          >
+                            {String(fila[col.nombre])}
+                          </span>
+                        ) : (
+                          formatearCeldaAdmin(col.nombre, fila[col.nombre])
+                        )}
                       </td>
                     ))}
+
 
                     {(puedeEditar || puedeEliminar) && (
                       <td className="py-3 px-3.5 text-right whitespace-nowrap">
@@ -439,11 +518,13 @@ export default function AdminPanelPage() {
                             </button>
                           )}
                         </div>
-                      </td>
+                        </td>
                     )}
                   </tr>
-                ))}
+                      );
+                    })}
               </tbody>
+
             </table>
           </div>
 

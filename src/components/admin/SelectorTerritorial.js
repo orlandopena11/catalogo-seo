@@ -9,135 +9,180 @@ export default function SelectorTerritorial({
   incluirCodigoPostal = true,
   onCambioTerritorial,
 }) {
-  const [paises, setPaises] = useState([]);
-  const [paisSeleccionado, setPaisSeleccionado] = useState('');
-  const [etiquetas, setEtiquetas] = useState({ n1: 'Departamento', n2: 'Provincia', n3: 'Distrito' });
+  const [paises, setPaises] = useState(new Array());
+  const [paisIso, setPaisIso] = useState('');
+  const [paisNombre, setPaisNombre] = useState('');
+  const [etiquetas, setEtiquetas] = useState({
+    n1: 'Departamento',
+    n2: 'Provincia',
+    n3: 'Distrito',
+  });
 
-  const [listaN1, setListaN1] = useState([]);
-  const [listaN2, setListaN2] = useState([]);
-  const [listaN3, setListaN3] = useState([]);
+  const [listaN1, setListaN1] = useState(new Array());
+  const [listaN2, setListaN2] = useState(new Array());
+  const [listaN3, setListaN3] = useState(new Array());
 
-  const [n1, setN1] = useState('');
-  const [n2, setN2] = useState('');
-  const [ubigeoId, setUbigeoId] = useState('');
+  const [n1Id, setN1Id] = useState('');
+  const [n1Nombre, setN1Nombre] = useState('');
+  const [n2Id, setN2Id] = useState('');
+  const [n2Nombre, setN2Nombre] = useState('');
+  const [n3Id, setN3Id] = useState('');
+  const [ubigeoCodigo, setUbigeoCodigo] = useState('');
   const [n3Nombre, setN3Nombre] = useState('');
 
-  const [codigosPostales, setCodigosPostales] = useState([]);
+  const [codigosPostales, setCodigosPostales] = useState(new Array());
   const [codigoPostal, setCodigoPostal] = useState(codigoPostalInicial || '');
 
-  const cargarCodigosPostales = useCallback(async (pais, distrito, postalPreseleccionado = '') => {
-    if (!incluirCodigoPostal) return;
-    if (!pais || !distrito) {
-      setCodigosPostales([]);
-      setCodigoPostal('');
-      return;
-    }
+  const aplicarEtiquetasPais = (paisObj) => {
+    const etq = paisObj?.etiquetas_niveles || {};
+    setEtiquetas({
+      n1: etq['1'] || 'Departamento',
+      n2: etq['2'] || 'Provincia',
+      n3: etq['3'] || 'Distrito',
+    });
+  };
 
-    const { data } = await supabase
-      .from('staging_codigos_postales')
-      .select('codigo_postal, centro_poblado')
-      .eq('pais', pais)
-      .ilike('distrito', distrito.trim())
-      .order('codigo_postal', { ascending: true });
+  const cargarCodigosPostales = useCallback(
+    async (codigoUbigeo, distritoNombre, postalPreseleccionado = '') => {
+      if (!incluirCodigoPostal) return;
+      if (!codigoUbigeo && !distritoNombre) {
+        setCodigosPostales(new Array());
+        setCodigoPostal('');
+        return;
+      }
 
-    const lista = data || [];
-    setCodigosPostales(lista);
+      let lista = new Array();
 
-    if (postalPreseleccionado) {
-      setCodigoPostal(postalPreseleccionado);
-    } else if (lista.length > 0) {
-      setCodigoPostal(lista[0].codigo_postal);
-    } else {
-      setCodigoPostal('');
-    }
-  }, [incluirCodigoPostal]);
+      if (codigoUbigeo) {
+        const { data: dataLov } = await supabase
+          .from('lov_codigo_postal')
+          .select('codigo_postal, centro_poblado')
+          .eq('codigo_ubigeo_id', String(codigoUbigeo))
+          .order('codigo_postal', { ascending: true });
+        lista = dataLov || new Array();
+      }
+
+      if (lista.length === 0 && distritoNombre) {
+        const { data: dataStg } = await supabase
+          .from('staging_codigos_postales')
+          .select('codigo_postal, centro_poblado')
+          .ilike('distrito', distritoNombre.trim())
+          .order('codigo_postal', { ascending: true });
+        lista = dataStg || new Array();
+      }
+
+      setCodigosPostales(lista);
+
+      if (postalPreseleccionado) {
+        setCodigoPostal(postalPreseleccionado);
+      } else if (lista.length > 0) {
+        setCodigoPostal(lista[0].codigo_postal);
+      } else {
+        setCodigoPostal('');
+      }
+    },
+    [incluirCodigoPostal]
+  );
 
   useEffect(() => {
     let activo = true;
 
     async function inicializar() {
       const { data: rowsPaises } = await supabase
-        .from('ubicaciones_territoriales')
-        .select('pais, etiqueta_nivel_1, etiqueta_nivel_2, etiqueta_nivel_3')
-        .eq('activo', true)
-        .order('pais', { ascending: true });
+        .from('paises_configuracion')
+        .select('pais_iso, nombre_pais, niveles_totales, etiquetas_niveles')
+        .order('nombre_pais', { ascending: true });
 
       if (!activo) return;
-      const mapaPaises = new Map();
-      (rowsPaises || []).forEach((r) => {
-        if (r.pais && !mapaPaises.has(r.pais)) mapaPaises.set(r.pais, r);
-      });
-      const listaUnica = Array.from(mapaPaises.values());
-      setPaises(listaUnica);
+      const listaPaises = rowsPaises || new Array();
+      setPaises(listaPaises);
 
-      let paisInit = ubicacionInicial?.pais || 'Perú';
-      if (!mapaPaises.has(paisInit) && listaUnica.length > 0) {
-        paisInit = listaUnica[0].pais;
-      }
+      if (listaPaises.length === 0) return;
 
-      const infoPais = mapaPaises.get(paisInit);
-      if (infoPais) {
-        setEtiquetas({
-          n1: infoPais.etiqueta_nivel_1 || 'Departamento',
-          n2: infoPais.etiqueta_nivel_2 || 'Provincia',
-          n3: infoPais.etiqueta_nivel_3 || 'Distrito',
-        });
-      }
-      setPaisSeleccionado(paisInit);
+      const paisBuscado = String(ubicacionInicial?.pais || 'Perú').trim().toLowerCase();
+      const paisObj =
+        listaPaises.find(
+          (p) =>
+            String(p.nombre_pais || '').toLowerCase() === paisBuscado ||
+            String(p.pais_iso || '').toLowerCase() === paisBuscado
+        ) ||
+        listaPaises.find((p) => p.pais_iso === 'PE') ||
+        listaPaises[0];
+
+      setPaisIso(paisObj.pais_iso);
+      setPaisNombre(paisObj.nombre_pais);
+      aplicarEtiquetasPais(paisObj);
 
       const { data: rowsN1 } = await supabase
         .from('ubicaciones_territoriales')
-        .select('nivel_1')
-        .eq('pais', paisInit)
-        .eq('activo', true)
-        .order('nivel_1', { ascending: true });
+        .select('id, nombre, codigo_oficial')
+        .eq('pais_iso', paisObj.pais_iso)
+        .eq('nivel_jerarquia', 1)
+        .order('nombre', { ascending: true });
 
       if (!activo) return;
-      const unicosN1 = [...new Set((rowsN1 || []).map((r) => r.nivel_1).filter(Boolean))];
-      setListaN1(unicosN1);
+      const listaNivel1 = rowsN1 || new Array();
+      setListaN1(listaNivel1);
 
-      if (ubicacionInicial?.departamento) {
-        const valN1 = ubicacionInicial.departamento;
-        setN1(valN1);
+      const depInicial = ubicacionInicial?.departamento || (!ubicacionInicial ? 'Lima' : '');
+      if (depInicial) {
+        const encN1 = listaNivel1.find(
+          (r) => String(r.nombre || '').toLowerCase() === String(depInicial).trim().toLowerCase()
+        );
+        if (encN1) {
+          setN1Id(String(encN1.id));
+          setN1Nombre(encN1.nombre);
 
-        const { data: rowsN2 } = await supabase
-          .from('ubicaciones_territoriales')
-          .select('nivel_2')
-          .eq('pais', paisInit)
-          .eq('nivel_1', valN1)
-          .eq('activo', true)
-          .order('nivel_2', { ascending: true });
-
-        if (!activo) return;
-        const unicosN2 = [...new Set((rowsN2 || []).map((r) => r.nivel_2).filter(Boolean))];
-        setListaN2(unicosN2);
-
-        if (ubicacionInicial?.provincia) {
-          const valN2 = ubicacionInicial.provincia;
-          setN2(valN2);
-
-          const { data: rowsN3 } = await supabase
+          const { data: rowsN2 } = await supabase
             .from('ubicaciones_territoriales')
-            .select('ubigeo_id, nivel_3')
-            .eq('pais', paisInit)
-            .eq('nivel_1', valN1)
-            .eq('nivel_2', valN2)
-            .eq('activo', true)
-            .order('nivel_3', { ascending: true });
+            .select('id, nombre, codigo_oficial')
+            .eq('pais_iso', paisObj.pais_iso)
+            .eq('nivel_jerarquia', 2)
+            .eq('parent_id', encN1.id)
+            .order('nombre', { ascending: true });
 
           if (!activo) return;
-          setListaN3(rowsN3 || []);
+          const listaNivel2 = rowsN2 || new Array();
+          setListaN2(listaNivel2);
 
-          const encontrado = (rowsN3 || []).find(
-            (r) =>
-              r.ubigeo_id === ubicacionInicial.codigo_ubigeo_id_fk ||
-              String(r.nivel_3 || '').toLowerCase() === String(ubicacionInicial.distrito || '').toLowerCase()
-          );
+          const provInicial =
+            ubicacionInicial?.provincia || (!ubicacionInicial && encN1.nombre === 'Lima' ? 'Lima' : '');
+          if (provInicial) {
+            const encN2 = listaNivel2.find(
+              (r) => String(r.nombre || '').toLowerCase() === String(provInicial).trim().toLowerCase()
+            );
+            if (encN2) {
+              setN2Id(String(encN2.id));
+              setN2Nombre(encN2.nombre);
 
-          if (encontrado) {
-            setUbigeoId(encontrado.ubigeo_id);
-            setN3Nombre(encontrado.nivel_3);
-            await cargarCodigosPostales(paisInit, encontrado.nivel_3, codigoPostalInicial);
+              const { data: rowsN3 } = await supabase
+                .from('ubicaciones_territoriales')
+                .select('id, nombre, codigo_oficial')
+                .eq('pais_iso', paisObj.pais_iso)
+                .eq('nivel_jerarquia', 3)
+                .eq('parent_id', encN2.id)
+                .order('nombre', { ascending: true });
+
+              if (!activo) return;
+              const listaNivel3 = rowsN3 || new Array();
+              setListaN3(listaNivel3);
+
+              if (ubicacionInicial?.codigo_ubigeo_id_fk || ubicacionInicial?.distrito) {
+                const encN3 = listaNivel3.find(
+                  (r) =>
+                    String(r.codigo_oficial || '') === String(ubicacionInicial.codigo_ubigeo_id_fk || '') ||
+                    String(r.nombre || '').toLowerCase() ===
+                      String(ubicacionInicial.distrito || '').trim().toLowerCase()
+                );
+                if (encN3) {
+                  setN3Id(String(encN3.id));
+                  setN3Nombre(encN3.nombre);
+                  const codFinal = encN3.codigo_oficial || String(encN3.id);
+                  setUbigeoCodigo(codFinal);
+                  await cargarCodigosPostales(codFinal, encN3.nombre, codigoPostalInicial);
+                }
+              }
+            }
           }
         }
       }
@@ -152,101 +197,126 @@ export default function SelectorTerritorial({
   useEffect(() => {
     if (onCambioTerritorial) {
       onCambioTerritorial({
-        pais: paisSeleccionado,
-        departamento: n1,
-        provincia: n2,
+        pais: paisNombre,
+        pais_iso: paisIso,
+        departamento: n1Nombre,
+        provincia: n2Nombre,
         distrito: n3Nombre,
-        codigo_ubigeo_id_fk: ubigeoId,
+        codigo_ubigeo_id_fk: ubigeoCodigo,
         codigo_postal: codigoPostal,
       });
     }
-  }, [paisSeleccionado, n1, n2, n3Nombre, ubigeoId, codigoPostal, onCambioTerritorial]);
+  }, [paisNombre, paisIso, n1Nombre, n2Nombre, n3Nombre, ubigeoCodigo, codigoPostal, onCambioTerritorial]);
 
-  async function manejarCambioPais(nuevoPais) {
-    setPaisSeleccionado(nuevoPais);
-    setN1('');
-    setN2('');
-    setUbigeoId('');
+  async function manejarCambioPais(nuevoIso) {
+    setPaisIso(nuevoIso);
+    setN1Id('');
+    setN1Nombre('');
+    setN2Id('');
+    setN2Nombre('');
+    setN3Id('');
     setN3Nombre('');
-    setListaN2([]);
-    setListaN3([]);
-    setCodigosPostales([]);
+    setUbigeoCodigo('');
+    setListaN1(new Array());
+    setListaN2(new Array());
+    setListaN3(new Array());
+    setCodigosPostales(new Array());
     setCodigoPostal('');
 
-    const infoPais = paises.find((p) => p.pais === nuevoPais);
-    if (infoPais) {
-      setEtiquetas({
-        n1: infoPais.etiqueta_nivel_1 || 'Departamento',
-        n2: infoPais.etiqueta_nivel_2 || 'Provincia',
-        n3: infoPais.etiqueta_nivel_3 || 'Distrito',
-      });
+    if (!nuevoIso) {
+      setPaisNombre('');
+      return;
     }
+
+    const paisObj = paises.find((p) => p.pais_iso === nuevoIso);
+    setPaisNombre(paisObj?.nombre_pais || nuevoIso);
+    aplicarEtiquetasPais(paisObj);
 
     const { data: rowsN1 } = await supabase
       .from('ubicaciones_territoriales')
-      .select('nivel_1')
-      .eq('pais', nuevoPais)
-      .eq('activo', true)
-      .order('nivel_1', { ascending: true });
+      .select('id, nombre, codigo_oficial')
+      .eq('pais_iso', nuevoIso)
+      .eq('nivel_jerarquia', 1)
+      .order('nombre', { ascending: true });
 
-    setListaN1([...new Set((rowsN1 || []).map((r) => r.nivel_1).filter(Boolean))]);
+    setListaN1(rowsN1 || new Array());
   }
 
-  async function manejarCambioN1(nuevoN1) {
-    setN1(nuevoN1);
-    setN2('');
-    setUbigeoId('');
+  async function manejarCambioN1(nuevoIdN1) {
+    setN1Id(nuevoIdN1);
+    setN2Id('');
+    setN2Nombre('');
+    setN3Id('');
     setN3Nombre('');
-    setListaN3([]);
-    setCodigosPostales([]);
+    setUbigeoCodigo('');
+    setListaN2(new Array());
+    setListaN3(new Array());
+    setCodigosPostales(new Array());
     setCodigoPostal('');
 
-    if (!nuevoN1) {
-      setListaN2([]);
+    if (!nuevoIdN1) {
+      setN1Nombre('');
       return;
     }
+
+    const itemN1 = listaN1.find((r) => String(r.id) === String(nuevoIdN1));
+    setN1Nombre(itemN1?.nombre || '');
 
     const { data: rowsN2 } = await supabase
       .from('ubicaciones_territoriales')
-      .select('nivel_2')
-      .eq('pais', paisSeleccionado)
-      .eq('nivel_1', nuevoN1)
-      .eq('activo', true)
-      .order('nivel_2', { ascending: true });
+      .select('id, nombre, codigo_oficial')
+      .eq('pais_iso', paisIso)
+      .eq('nivel_jerarquia', 2)
+      .eq('parent_id', Number(nuevoIdN1))
+      .order('nombre', { ascending: true });
 
-    setListaN2([...new Set((rowsN2 || []).map((r) => r.nivel_2).filter(Boolean))]);
+    setListaN2(rowsN2 || new Array());
   }
 
-  async function manejarCambioN2(nuevoN2) {
-    setN2(nuevoN2);
-    setUbigeoId('');
+  async function manejarCambioN2(nuevoIdN2) {
+    setN2Id(nuevoIdN2);
+    setN3Id('');
     setN3Nombre('');
-    setCodigosPostales([]);
+    setUbigeoCodigo('');
+    setListaN3(new Array());
+    setCodigosPostales(new Array());
     setCodigoPostal('');
 
-    if (!nuevoN2) {
-      setListaN3([]);
+    if (!nuevoIdN2) {
+      setN2Nombre('');
       return;
     }
 
+    const itemN2 = listaN2.find((r) => String(r.id) === String(nuevoIdN2));
+    setN2Nombre(itemN2?.nombre || '');
+
     const { data: rowsN3 } = await supabase
       .from('ubicaciones_territoriales')
-      .select('ubigeo_id, nivel_3')
-      .eq('pais', paisSeleccionado)
-      .eq('nivel_1', n1)
-      .eq('nivel_2', nuevoN2)
-      .eq('activo', true)
-      .order('nivel_3', { ascending: true });
+      .select('id, nombre, codigo_oficial')
+      .eq('pais_iso', paisIso)
+      .eq('nivel_jerarquia', 3)
+      .eq('parent_id', Number(nuevoIdN2))
+      .order('nombre', { ascending: true });
 
-    setListaN3(rowsN3 || []);
+    setListaN3(rowsN3 || new Array());
   }
 
-  async function manejarCambioN3(nuevoUbigeo) {
-    setUbigeoId(nuevoUbigeo);
-    const item = listaN3.find((r) => r.ubigeo_id === nuevoUbigeo);
-    const nombreDistrito = item?.nivel_3 || '';
+  async function manejarCambioN3(nuevoIdN3) {
+    setN3Id(nuevoIdN3);
+    if (!nuevoIdN3) {
+      setN3Nombre('');
+      setUbigeoCodigo('');
+      setCodigosPostales(new Array());
+      setCodigoPostal('');
+      return;
+    }
+
+    const itemN3 = listaN3.find((r) => String(r.id) === String(nuevoIdN3));
+    const nombreDistrito = itemN3?.nombre || '';
+    const codFinal = itemN3?.codigo_oficial || String(itemN3?.id || '');
     setN3Nombre(nombreDistrito);
-    await cargarCodigosPostales(paisSeleccionado, nombreDistrito, '');
+    setUbigeoCodigo(codFinal);
+    await cargarCodigosPostales(codFinal, nombreDistrito, '');
   }
 
   return (
@@ -255,15 +325,15 @@ export default function SelectorTerritorial({
         <div>
           <label className="text-xs font-bold text-slate-700 block mb-1">País *</label>
           <select
-            value={paisSeleccionado}
+            value={paisIso}
             onChange={(e) => manejarCambioPais(e.target.value)}
             required
             className="w-full h-10 border border-slate-300 rounded-lg px-2.5 text-sm bg-white"
           >
             <option value="">-- Seleccionar País --</option>
             {paises.map((p) => (
-              <option key={p.pais} value={p.pais}>
-                {p.pais}
+              <option key={p.pais_iso} value={p.pais_iso}>
+                {p.nombre_pais}
               </option>
             ))}
           </select>
@@ -272,7 +342,7 @@ export default function SelectorTerritorial({
         <div>
           <label className="text-xs font-bold text-slate-700 block mb-1">{etiquetas.n1} *</label>
           <select
-            value={n1}
+            value={n1Id}
             onChange={(e) => manejarCambioN1(e.target.value)}
             required
             disabled={listaN1.length === 0}
@@ -280,8 +350,8 @@ export default function SelectorTerritorial({
           >
             <option value="">-- Seleccionar {etiquetas.n1} --</option>
             {listaN1.map((item) => (
-              <option key={item} value={item}>
-                {item}
+              <option key={item.id} value={item.id}>
+                {item.nombre}
               </option>
             ))}
           </select>
@@ -290,7 +360,7 @@ export default function SelectorTerritorial({
         <div>
           <label className="text-xs font-bold text-slate-700 block mb-1">{etiquetas.n2} *</label>
           <select
-            value={n2}
+            value={n2Id}
             onChange={(e) => manejarCambioN2(e.target.value)}
             required
             disabled={listaN2.length === 0}
@@ -298,8 +368,8 @@ export default function SelectorTerritorial({
           >
             <option value="">-- Seleccionar {etiquetas.n2} --</option>
             {listaN2.map((item) => (
-              <option key={item} value={item}>
-                {item}
+              <option key={item.id} value={item.id}>
+                {item.nombre}
               </option>
             ))}
           </select>
@@ -308,7 +378,7 @@ export default function SelectorTerritorial({
         <div>
           <label className="text-xs font-bold text-slate-700 block mb-1">{etiquetas.n3} *</label>
           <select
-            value={ubigeoId}
+            value={n3Id}
             onChange={(e) => manejarCambioN3(e.target.value)}
             required
             disabled={listaN3.length === 0}
@@ -316,8 +386,8 @@ export default function SelectorTerritorial({
           >
             <option value="">-- Seleccionar {etiquetas.n3} --</option>
             {listaN3.map((item) => (
-              <option key={item.ubigeo_id} value={item.ubigeo_id}>
-                {item.nivel_3} ({item.ubigeo_id})
+              <option key={item.id} value={item.id}>
+                {item.nombre} {item.codigo_oficial ? `(${item.codigo_oficial})` : ''}
               </option>
             ))}
           </select>
@@ -357,3 +427,4 @@ export default function SelectorTerritorial({
     </div>
   );
 }
+

@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { CONFIGURACION_TABLAS_CRUD, ROL_ID_ADMIN } from '@/lib/adminConfig';
 import SelectorTerritorial from '@/components/admin/SelectorTerritorial';
+import SelectorFechaHora from '@/components/ui/SelectorFechaHora';
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://supabase.co';
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_uNtOayIxxDaxozSL4uA7Qw_j8adfYS1';
@@ -27,8 +28,24 @@ export default function ModalGenericoCrud({
   const [categoriasArticulos, setCategoriasArticulos] = useState([]);
   const [opcionesSiNo, setOpcionesSiNo] = useState([]);
   const [estadosLead, setEstadosLead] = useState([]);
-  const [tiposFinanciera, setTiposFinanciera] = useState([]);
-  const [vouchers, setVouchers] = useState([]);
+  const [tiposFinanciera, setTiposFinanciera] = useState(new Array());
+  const [lovDinamicos, setLovDinamicos] = useState({});
+  const [prioridadesDetalle, setPrioridadesDetalle] = useState([]);
+  const [propiedadesElegiblesAnuncio, setPropiedadesElegiblesAnuncio] = useState(new Array());
+  const [vouchers, setVouchers] = useState(new Array());
+
+  // Estados para selector en cascada de ubicaciones_territoriales (agente_inmobiliario, cerraduria, usuario_autenticado)
+  const usaUbicacionTerritorial = ['agente_inmobiliario', 'cerraduria', 'usuario_autenticado'].includes(tabla);
+  const [paisSel, setPaisSel] = useState('PE');
+  const [departamentos, setDepartamentos] = useState([]);
+  const [provincias, setProvincias] = useState([]);
+  const [distritos, setDistritos] = useState([]);
+  const [depIdSel, setDepIdSel] = useState('');
+  const [provIdSel, setProvIdSel] = useState('');
+  const [distritoIdSel, setDistritoIdSel] = useState('');
+
+
+
 
 
 
@@ -82,8 +99,99 @@ export default function ModalGenericoCrud({
   useEffect(() => {
     let activo = true;
     async function cargarExtras() {
+      const camposConLov = (config?.campos || new Array()).filter((c) => c.lovTabla && c.lovColumna);
+      if (camposConLov.length > 0) {
+        const resultados = await Promise.all(
+          camposConLov.map(async (c) => {
+            const ordenCol = c.lovOrden || c.lovColumna;
+            const { data } = await supabase
+              .from(c.lovTabla)
+              .select(c.lovColumna)
+              .order(ordenCol, { ascending: true });
+            const lista = (data || new Array())
+              .map((r) => r[c.lovColumna])
+              .filter((v) => v !== null && v !== '');
+            return new Array(c.nombre, [...new Set(lista)]);
+          })
+        );
+        if (activo) {
+          const mapa = {};
+          resultados.forEach(([k, v]) => {
+            mapa[k] = v;
+          });
+          setLovDinamicos(mapa);
+        }
+      }
+
+      if (tabla === 'agente_inmobiliario') {
+        const { data: resPrio } = await supabase
+          .from('lov_prioridad_agente')
+          .select('prioridad, monto_inversion, leads')
+          .order('prioridad', { ascending: true });
+        if (activo) setPrioridadesDetalle(resPrio || []);
+      }
+
+      if (usaUbicacionTerritorial) {
+        const { data: depsData } = await supabase
+          .from('ubicaciones_territoriales')
+          .select('id, nombre')
+          .eq('pais_iso', 'PE')
+          .eq('nivel_jerarquia', 1)
+          .order('nombre', { ascending: true });
+        if (activo) setDepartamentos(depsData || []);
+
+        const ubicIdActual = registroEditar?.ubicacion_id;
+        if (ubicIdActual) {
+          const { data: distRow } = await supabase
+            .from('ubicaciones_territoriales')
+            .select('id, parent_id')
+            .eq('id', Number(ubicIdActual))
+            .maybeSingle();
+
+          if (distRow?.parent_id) {
+            const { data: provRow } = await supabase
+              .from('ubicaciones_territoriales')
+              .select('id, parent_id')
+              .eq('id', distRow.parent_id)
+              .maybeSingle();
+
+            if (provRow?.parent_id && activo) {
+              const [resProvs, resDists] = await Promise.all([
+                supabase
+                  .from('ubicaciones_territoriales')
+                  .select('id, nombre')
+                  .eq('parent_id', provRow.parent_id)
+                  .eq('nivel_jerarquia', 2)
+                  .order('nombre', { ascending: true }),
+                supabase
+                  .from('ubicaciones_territoriales')
+                  .select('id, nombre, zona_inmobiliaria')
+                  .eq('parent_id', distRow.parent_id)
+                  .eq('nivel_jerarquia', 3)
+                  .order('nombre', { ascending: true }),
+              ]);
+              if (activo) {
+                setProvincias(resProvs.data || []);
+                setDistritos(resDists.data || []);
+                setDepIdSel(String(provRow.parent_id));
+                setProvIdSel(String(distRow.parent_id));
+                setDistritoIdSel(String(distRow.id));
+              }
+            }
+          }
+        } else if (activo) {
+          setDepIdSel('');
+          setProvIdSel('');
+          setDistritoIdSel('');
+          setProvincias([]);
+          setDistritos([]);
+        }
+      }
+
       if (tabla === 'prestamista') {
+
         const { data: resFin } = await supabase
+
           .from('lov_tipo_financiera')
           .select('nombre')
           .order('nombre', { ascending: true });
@@ -118,6 +226,58 @@ export default function ModalGenericoCrud({
         }
       }
 
+      if (tabla === 'anuncio') {
+        let qProps = supabase
+          .from('propiedad')
+          .select('propiedad_id, titulo, distrito, usuario_id_fk')
+          .order('propiedad_id', { ascending: true });
+
+        if (!esAdmin && usuarioActual?.id) {
+          qProps = qProps.eq('usuario_id_fk', usuarioActual.id);
+        }
+
+        const [resProps, resAnuns] = await Promise.all([
+          qProps,
+          supabase
+            .from('anuncio')
+            .select('anuncio_id, propiedad_id_fk, estado_anuncio, agente_id_fk'),
+        ]);
+
+        if (activo) {
+          const estadosReanunciables = new Set(['cerrado', 'expirado', 'pausado']);
+          const propsConAnuncioActivo = new Set();
+          const mapaAgentePorProp = {};
+          const mapaPausadoPorProp = {};
+
+          (resAnuns.data || []).forEach((a) => {
+            const est = String(a.estado_anuncio || '').trim().toLowerCase();
+            if (a.agente_id_fk && !mapaAgentePorProp[a.propiedad_id_fk]) {
+              mapaAgentePorProp[a.propiedad_id_fk] = a.agente_id_fk;
+            }
+            if (est === 'pausado') {
+              mapaPausadoPorProp[a.propiedad_id_fk] = a.anuncio_id;
+            }
+            if (!estadosReanunciables.has(est)) {
+              propsConAnuncioActivo.add(a.propiedad_id_fk);
+            }
+          });
+
+          const elegibles = (resProps.data || [])
+            .filter(
+              (p) =>
+                !propsConAnuncioActivo.has(p.propiedad_id) ||
+                (!esNuevo && registroEditar?.propiedad_id_fk === p.propiedad_id)
+            )
+            .map((p) => ({
+              ...p,
+              agente_id_fk: mapaAgentePorProp[p.propiedad_id] || '',
+              anuncio_pausado_id: mapaPausadoPorProp[p.propiedad_id] || null,
+            }));
+
+          setPropiedadesElegiblesAnuncio(elegibles);
+        }
+      }
+
       if (tabla === 'anuncio' && esAdmin) {
 
         const { data: rowsPlanes } = await supabase
@@ -138,6 +298,7 @@ export default function ModalGenericoCrud({
           await cargarVouchersAnuncio(registroEditar.anuncio_id);
         }
       }
+
     }
     cargarExtras();
     return () => {
@@ -147,8 +308,29 @@ export default function ModalGenericoCrud({
 
 
   const manejarCambio = (nombre, valor) => {
+    if (tabla === 'anuncio' && nombre === 'propiedad_id_fk' && esNuevo) {
+      const propObj = propiedadesElegiblesAnuncio.find((p) => p.propiedad_id === valor);
+      if (propObj?.anuncio_pausado_id) {
+        const continuar = window.confirm(
+          `Aviso: La propiedad ${propObj.propiedad_id} ya tiene un anuncio previo en estado PAUSADO (${propObj.anuncio_pausado_id}).\n\n` +
+            `• Si solo deseas publicarlo, pulsa CANCELAR y cambia su estado a "activo" en la lista de Anuncios.\n` +
+            `• Si deseas continuar y crear un NUEVO anuncio adicional vinculado a esta propiedad, pulsa ACEPTAR.`
+        );
+        if (!continuar) return;
+      }
+    }
+
     setValores((prev) => {
       const siguiente = { ...prev, [nombre]: valor };
+      if (tabla === 'anuncio' && nombre === 'propiedad_id_fk') {
+        const propObj = propiedadesElegiblesAnuncio.find((p) => p.propiedad_id === valor);
+        if (propObj) {
+          siguiente.usuario_id_fk = propObj.usuario_id_fk || prev.usuario_id_fk;
+          if (propObj.agente_id_fk) {
+            siguiente.agente_id_fk = propObj.agente_id_fk;
+          }
+        }
+      }
       if (tabla === 'anuncio' && nombre === 'plan_id_fk') {
         const planObj = planes.find((p) => p.plan_id === valor);
         if (planObj) siguiente.monto_plan = planObj.precio_mensual;
@@ -156,6 +338,7 @@ export default function ModalGenericoCrud({
       return siguiente;
     });
   };
+
 
   async function registrarVoucherPago() {
     if (!registroEditar?.anuncio_id) return;
@@ -245,13 +428,23 @@ export default function ModalGenericoCrud({
         if (val === '' || val === undefined) {
           val = tabla === 'prestamista' && c.tipo === 'number' ? 0 : null;
         }
-        if (c.tipo === 'number' && val !== null) val = Number(val);
+        if ((c.tipo === 'number' || c.nombre === 'prioridad') && val !== null) val = Number(val);
         if (c.tipo === 'datetime-local' && val !== null) {
           val = new Date(`${val}:00-05:00`).toISOString();
         }
         payload[c.nombre] = val;
+
       });
 
+
+      if (usaUbicacionTerritorial) {
+        payload.ubicacion_id = distritoIdSel ? Number(distritoIdSel) : null;
+      }
+
+      if (tabla === 'agente_inmobiliario' && payload.tipo_agente !== 'AGENTE SOCIO') {
+        payload.prioridad = null;
+        payload.leads_recibidos = null;
+      }
 
       if (tabla === 'colaboradores') {
         if (!territorioColab.codigo_ubigeo_id_fk) {
@@ -260,6 +453,7 @@ export default function ModalGenericoCrud({
         payload.codigo_ubigeo_id_fk = territorioColab.codigo_ubigeo_id_fk;
         payload.rol_id_fk = 12;
       }
+
 
       const tablasSinAuditoriaClasica = [
         'prestamista',
@@ -292,7 +486,10 @@ export default function ModalGenericoCrud({
           payload.verificado = payload.estado_cuenta === 'activo';
         } else if (tabla === 'agente_inmobiliario') {
           payload.agente_id = `AGT-${Math.floor(100 + Math.random() * 900)}`;
+        } else if (tabla === 'cerraduria') {
+          payload.cerraduria_id = `CERR-${Math.floor(100000 + Math.random() * 900000)}`;
         } else if (tabla === 'anuncio') {
+
           payload.anuncio_id = `ANUN-${Math.floor(100 + Math.random() * 900)}`;
           payload.usuario_id_fk = payload.usuario_id_fk || usuarioActual?.id;
         }
@@ -334,8 +531,43 @@ export default function ModalGenericoCrud({
     if (c.soloTabla) return false;
     if (c.soloAdmin && !esAdmin) return false;
     if (tabla === 'colaboradores' && c.nombre === 'codigo_ubigeo_id_fk') return false;
+    if (usaUbicacionTerritorial && c.nombre === 'ubicacion_id') return false;
+    if (tabla === 'agente_inmobiliario' && valores.tipo_agente !== 'AGENTE SOCIO') {
+      if (c.nombre === 'prioridad' || c.nombre === 'leads_recibidos') return false;
+    }
     return true;
   });
+
+  async function manejarCambioDepartamentoAdmin(nuevoDepId) {
+    setDepIdSel(nuevoDepId);
+    setProvIdSel('');
+    setDistritoIdSel('');
+    setProvincias([]);
+    setDistritos([]);
+    if (!nuevoDepId) return;
+    const { data } = await supabase
+      .from('ubicaciones_territoriales')
+      .select('id, nombre')
+      .eq('parent_id', Number(nuevoDepId))
+      .eq('nivel_jerarquia', 2)
+      .order('nombre', { ascending: true });
+    setProvincias(data || []);
+  }
+
+  async function manejarCambioProvinciaAdmin(nuevaProvId) {
+    setProvIdSel(nuevaProvId);
+    setDistritoIdSel('');
+    setDistritos([]);
+    if (!nuevaProvId) return;
+    const { data } = await supabase
+      .from('ubicaciones_territoriales')
+      .select('id, nombre, zona_inmobiliaria')
+      .eq('parent_id', Number(nuevaProvId))
+      .eq('nivel_jerarquia', 3)
+      .order('nombre', { ascending: true });
+    setDistritos(data || []);
+  }
+
 
   return (
     <div className="fixed inset-0 bg-black/65 z-50 flex items-center justify-center p-2 sm:p-4">
@@ -433,6 +665,24 @@ export default function ModalGenericoCrud({
                         </option>
                       ))}
                     </select>
+                  ) : tabla === 'anuncio' && campo.nombre === 'propiedad_id_fk' ? (
+                    <select
+                      value={valores[campo.nombre] ?? ''}
+                      required={campo.requerido}
+                      disabled={!esNuevo}
+                      onChange={(e) => manejarCambio(campo.nombre, e.target.value)}
+                      className={`w-full h-10 border border-slate-300 rounded-lg px-2.5 ${
+                        !esNuevo ? 'bg-slate-100 text-slate-600' : 'bg-white'
+                      }`}
+                    >
+                      <option value="">-- Seleccionar Propiedad Elegible --</option>
+                      {propiedadesElegiblesAnuncio.map((p) => (
+                        <option key={p.propiedad_id} value={p.propiedad_id}>
+                          {p.propiedad_id} — {p.titulo} ({p.distrito || 'Sin distrito'})
+                          {p.anuncio_pausado_id ? ` [Anuncio pausado: ${p.anuncio_pausado_id}]` : ''}
+                        </option>
+                      ))}
+                    </select>
                   ) : tabla === 'anuncio' && campo.nombre === 'plan_id_fk' ? (
                     <select
                       value={valores[campo.nombre] ?? ''}
@@ -454,6 +704,19 @@ export default function ModalGenericoCrud({
                       onChange={(e) => manejarCambio(campo.nombre, e.target.value)}
                       className="w-full border border-slate-300 rounded-lg p-2.5"
                     />
+                  ) : tabla === 'agente_inmobiliario' && campo.nombre === 'prioridad' ? (
+                    <select
+                      value={valores[campo.nombre] ?? ''}
+                      onChange={(e) => manejarCambio(campo.nombre, e.target.value)}
+                      className="w-full h-10 border border-slate-300 rounded-lg px-2.5 bg-white"
+                    >
+                      <option value="">-- Sin plan asignado --</option>
+                      {prioridadesDetalle.map((p) => (
+                        <option key={p.prioridad} value={p.prioridad}>
+                          Prioridad {p.prioridad} — S/ {p.monto_inversion} ({p.leads} leads)
+                        </option>
+                      ))}
+                    </select>
                   ) : campo.tipo === 'select' ? (
                     <select
                       value={valores[campo.nombre] ?? ''}
@@ -462,13 +725,25 @@ export default function ModalGenericoCrud({
                       className="w-full h-10 border border-slate-300 rounded-lg px-2.5 bg-white"
                     >
                       <option value="">-- Seleccionar --</option>
-                      {(campo.opciones || []).map((op) => (
-                        <option key={op} value={op}>
-                          {op}
-                        </option>
-                      ))}
+                      {(campo.lovTabla ? lovDinamicos[campo.nombre] || new Array() : campo.opciones || new Array()).map(
+                        (op) => (
+                          <option key={op} value={op}>
+                            {op}
+                          </option>
+                        )
+                      )}
                     </select>
+
+
+                  ) : campo.tipo === 'datetime-local' || campo.tipo === 'date' ? (
+                    <SelectorFechaHora
+                      tipo={campo.tipo}
+                      required={campo.requerido}
+                      value={valores[campo.nombre] ?? ''}
+                      onChange={(nuevoVal) => manejarCambio(campo.nombre, nuevoVal)}
+                    />
                   ) : (
+
                     <input
                       type={campo.tipo || 'text'}
                       step={campo.tipo === 'number' ? 'any' : undefined}
@@ -479,11 +754,85 @@ export default function ModalGenericoCrud({
                     />
                   )}
 
-                </div>
+
+</div>
               ))}
             </div>
 
+            {usaUbicacionTerritorial && (
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-col gap-3">
+                <span className="text-xs font-extrabold text-[#002e50] uppercase">
+                  Ubicación Territorial Estándar
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-bold text-slate-700 block mb-1">País *</label>
+                    <select
+                      value={paisSel}
+                      onChange={(e) => setPaisSel(e.target.value)}
+                      className="w-full h-10 border border-slate-300 rounded-lg px-2.5 bg-white"
+                    >
+                      <option value="PE">Perú</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-bold text-slate-700 block mb-1">Departamento *</label>
+                    <select
+                      value={depIdSel}
+                      onChange={(e) => manejarCambioDepartamentoAdmin(e.target.value)}
+                      className="w-full h-10 border border-slate-300 rounded-lg px-2.5 bg-white"
+                    >
+                      <option value="">-- Seleccionar Departamento --</option>
+                      {departamentos.map((dep) => (
+                        <option key={dep.id} value={dep.id}>
+                          {dep.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-bold text-slate-700 block mb-1">Provincia *</label>
+                    <select
+                      value={provIdSel}
+                      disabled={!depIdSel}
+                      onChange={(e) => manejarCambioProvinciaAdmin(e.target.value)}
+                      className="w-full h-10 border border-slate-300 rounded-lg px-2.5 bg-white disabled:bg-slate-100"
+                    >
+                      <option value="">-- Seleccionar Provincia --</option>
+                      {provincias.map((prov) => (
+                        <option key={prov.id} value={prov.id}>
+                          {prov.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-bold text-slate-700 block mb-1">
+                      {tabla === 'agente_inmobiliario' ? 'Distrito donde mejor opera *' : 'Distrito *'}
+                    </label>
+                    <select
+                      value={distritoIdSel}
+                      disabled={!provIdSel}
+                      onChange={(e) => setDistritoIdSel(e.target.value)}
+                      className="w-full h-10 border border-slate-300 rounded-lg px-2.5 bg-white disabled:bg-slate-100"
+                    >
+                      <option value="">-- Seleccionar Distrito --</option>
+                      {distritos.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.nombre} {d.zona_inmobiliaria ? `(${d.zona_inmobiliaria})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="flex justify-end gap-3 pt-3 border-t border-slate-200">
+
               <button
                 type="button"
                 onClick={onCerrar}

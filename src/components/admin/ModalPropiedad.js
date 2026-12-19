@@ -17,8 +17,23 @@ export default function ModalPropiedad({
 
   const [guardando, setGuardando] = useState(false);
   const [geocodificando, setGeocodificando] = useState(false);
-  const [listaUsuarios, setListaUsuarios] = useState([]);
+  const [listaUsuarios, setListaUsuarios] = useState(new Array());
+  const [perfilRegistrador, setPerfilRegistrador] = useState(null);
 
+
+  const [lovs, setLovs] = useState({
+    tiposPropiedad: new Array(),
+    subtiposPropiedad: new Array(),
+    monedas: new Array(),
+    estadosAnuncio: new Array(),
+    estadosPublicacion: new Array(),
+    estadosPropiedad: new Array(),
+    situacionesPropiedad: new Array(),
+    siNo: new Array(),
+    vistas: new Array(),
+    caracteristicas: new Array(),
+    tiposImagen: new Array(),
+  });
   const [form, setForm] = useState({
     propiedad_id: propiedadEditar?.propiedad_id || '',
     usuario_id_fk: propiedadEditar?.usuario_id_fk || usuarioActual?.id || '',
@@ -38,10 +53,10 @@ export default function ModalPropiedad({
     banos: propiedadEditar?.banos ?? 2,
     estacionamientos: propiedadEditar?.estacionamientos ?? 1,
     ano_construccion: propiedadEditar?.ano_construccion || '',
-    situacion_propiedad: propiedadEditar?.situacion_propiedad || 'Propietario publicado',
+    situacion_propiedad: propiedadEditar?.situacion_propiedad || '',
     sotano: propiedadEditar?.sotano || 'No',
     almacen: propiedadEditar?.almacen || 'No',
-    vista: propiedadEditar?.vista || 'Exterior',
+    vista: propiedadEditar?.vista || '',
     direccion: propiedadEditar?.direccion || '',
     referencia_mapa: propiedadEditar?.referencia_mapa || '',
     enlace_mapa: propiedadEditar?.enlace_mapa || '',
@@ -50,7 +65,11 @@ export default function ModalPropiedad({
     geocode_precision: propiedadEditar?.geocode_precision || 'manual',
     descripcion: propiedadEditar?.descripcion || '',
     foto_principal: propiedadEditar?.foto_principal || '',
+    propietario_nombre: propiedadEditar?.propietario_nombre || '',
+    propietario_correo: propiedadEditar?.propietario_correo || '',
+    propietario_telefono: propiedadEditar?.propietario_telefono || '',
   });
+
 
   const [territorio, setTerritorio] = useState({
     pais: propiedadEditar?.pais || 'Perú',
@@ -61,22 +80,97 @@ export default function ModalPropiedad({
     codigo_postal: propiedadEditar?.codigo_postal || '',
   });
 
-  const [caracteristicas, setCaracteristicas] = useState([]);
-  const [fotos, setFotos] = useState([]);
-  const [promociones, setPromociones] = useState([]);
-  const [recorridos3d, setRecorridos3d] = useState([]);
-
+  const [caracteristicas, setCaracteristicas] = useState(new Array());
+  const [fotos, setFotos] = useState(new Array());
+  const [promociones, setPromociones] = useState(new Array());
+  const [recorridos3d, setRecorridos3d] = useState(new Array());
   useEffect(() => {
     let activo = true;
 
-    async function cargarDetalles() {
+    async function cargarCatalogosYDetalles() {
+      const [
+        resTipoProp,
+        resSubtipoProp,
+        resMoneda,
+        resEstAnuncio,
+        resEstPub,
+        resEstProp,
+        resSituacion,
+        resSiNo,
+        resVista,
+        resCaract,
+        resTipoImg,
+      ] = await Promise.all([
+        supabase.from('lov_tipo_propiedad').select('tipo_propiedad').order('tipo_propiedad', { ascending: true }),
+        supabase.from('lov_subtipo_propiedad').select('subtipo_propiedad').order('subtipo_propiedad', { ascending: true }),
+        supabase.from('lov_moneda').select('moneda').order('moneda', { ascending: true }),
+        supabase.from('lov_estado_anuncio').select('estado_anuncio').order('estado_anuncio', { ascending: true }),
+        supabase.from('lov_estado_publicacion').select('estado_publicacion').order('estado_publicacion', { ascending: true }),
+        supabase.from('lov_estado_propiedad').select('estado_propiedad').order('estado_propiedad', { ascending: true }),
+        supabase.from('lov_situacion_propiedad').select('situacion_propiedad').order('situacion_propiedad', { ascending: true }),
+        supabase.from('lov_si_no').select('si_no'),
+        supabase.from('lov_vista').select('vista').order('vista', { ascending: true }),
+        supabase.from('lov_caracteristica').select('codigo, tipo, caracteristica').order('caracteristica', { ascending: true }),
+        supabase.from('lov_tipo_imagen').select('tipo_imagen').order('tipo_imagen', { ascending: true }),
+      ]);
+
+      if (!activo) return;
+
+      const catalogos = {
+        tiposPropiedad: (resTipoProp.data || new Array()).map((r) => r.tipo_propiedad).filter(Boolean),
+        subtiposPropiedad: (resSubtipoProp.data || new Array()).map((r) => r.subtipo_propiedad).filter(Boolean),
+        monedas: (resMoneda.data || new Array()).map((r) => r.moneda).filter(Boolean),
+        estadosAnuncio: (resEstAnuncio.data || new Array()).map((r) => r.estado_anuncio).filter(Boolean),
+        estadosPublicacion: (resEstPub.data || new Array()).map((r) => r.estado_publicacion).filter(Boolean),
+        estadosPropiedad: (resEstProp.data || new Array()).map((r) => r.estado_propiedad).filter(Boolean),
+        situacionesPropiedad: (resSituacion.data || new Array()).map((r) => r.situacion_propiedad).filter(Boolean),
+        siNo: (resSiNo.data || new Array()).map((r) => r.si_no).filter(Boolean),
+        vistas: (resVista.data || new Array()).map((r) => r.vista).filter(Boolean),
+        caracteristicas: (resCaract.data || new Array()).filter((r) => r.caracteristica),
+        tiposImagen: (resTipoImg.data || new Array()).map((r) => r.tipo_imagen).filter(Boolean),
+      };
+
+      setLovs(catalogos);
+
+      const situacionInicial =
+        Number(rolId) === 4
+          ? 'agente'
+          : Number(rolId) === 3
+          ? 'propietario'
+          : catalogos.situacionesPropiedad[0] || '';
+
+      setForm((prev) => ({
+        ...prev,
+        tipo_propiedad: prev.tipo_propiedad || catalogos.tiposPropiedad[0] || '',
+        moneda: prev.moneda || catalogos.monedas[0] || 'USD',
+        estado_anuncio: prev.estado_anuncio || catalogos.estadosAnuncio[0] || 'pausado',
+        estado_publicacion: prev.estado_publicacion || catalogos.estadosPublicacion[0] || 'disponible',
+        estado_propiedad: prev.estado_propiedad || catalogos.estadosPropiedad[0] || 'usada',
+        situacion_propiedad: prev.situacion_propiedad || situacionInicial,
+        vista: prev.vista || catalogos.vistas[0] || '',
+      }));
+
       if (esAdmin) {
         const { data: usrs } = await supabase
           .from('usuario_autenticado')
-          .select('usuario_id, nombre, apellido, correo')
+          .select('usuario_id, rol_id_fk, nombre, apellido, correo, telefono')
           .order('nombre');
-        if (activo) setListaUsuarios(usrs || []);
+        if (activo) {
+          const lista = usrs || new Array();
+          setListaUsuarios(lista);
+          const idObj = propiedadEditar?.usuario_id_fk || usuarioActual?.id;
+          const encontrado = lista.find((u) => u.usuario_id === idObj);
+          if (encontrado) setPerfilRegistrador(encontrado);
+        }
+      } else if (usuarioActual?.id) {
+        const { data: usr } = await supabase
+          .from('usuario_autenticado')
+          .select('usuario_id, rol_id_fk, nombre, apellido, correo, telefono')
+          .eq('usuario_id', usuarioActual.id)
+          .maybeSingle();
+        if (activo && usr) setPerfilRegistrador(usr);
       }
+
 
       if (!esNuevo && propiedadEditar?.propiedad_id) {
         const pid = propiedadEditar.propiedad_id;
@@ -100,64 +194,134 @@ export default function ModalPropiedad({
             supabase.from('recorrido_3d').select('*').eq('anuncio_id', anun.anuncio_id),
           ]);
           if (activo) {
-            setPromociones(proms || []);
-            setRecorridos3d(recs || []);
+            setPromociones(proms || new Array());
+            setRecorridos3d(recs || new Array());
           }
         }
 
         setCaracteristicas(
-          (caracs || []).map((c) => ({
+          (caracs || new Array()).map((c) => ({
             nombre: c.nombre_caracteristica,
             valor: c.valor_caracteristica || 'Sí',
           }))
         );
 
         setFotos(
-          (imgs || []).map((img) => ({
+          (imgs || new Array()).map((img) => ({
             ruta: img.ruta_imagen,
-            tipo: img.tipo_imagen || 'interior',
+            tipo: img.tipo_imagen || catalogos.tiposImagen[0] || '',
           }))
         );
       }
     }
 
-    cargarDetalles();
+    cargarCatalogosYDetalles();
     return () => {
       activo = false;
     };
   }, [esAdmin, esNuevo, propiedadEditar]);
+  const esDuenoDirecto =
+    Number(perfilRegistrador?.rol_id_fk ?? rolId) === 3 ||
+    String(form.situacion_propiedad || '').trim().toLowerCase() === 'propietario';
+
+  useEffect(() => {
+    if (!esDuenoDirecto || !perfilRegistrador) return;
+    const nombreCompleto = [perfilRegistrador.nombre, perfilRegistrador.apellido]
+      .filter(Boolean)
+      .join(' ')
+      .trim();
+
+    setForm((prev) => ({
+      ...prev,
+      propietario_nombre: nombreCompleto || prev.propietario_nombre,
+      propietario_correo: perfilRegistrador.correo || prev.propietario_correo,
+      propietario_telefono: perfilRegistrador.telefono || prev.propietario_telefono,
+    }));
+  }, [esDuenoDirecto, perfilRegistrador]);
 
   const manejarCambio = (campo, valor) => {
-    setForm((prev) => ({ ...prev, [campo]: valor }));
+    setForm((prev) => {
+      const siguiente = { ...prev, [campo]: valor };
+      if (campo === 'usuario_id_fk' && esAdmin) {
+        const usrSel = listaUsuarios.find((u) => u.usuario_id === valor);
+        if (usrSel) setPerfilRegistrador(usrSel);
+      }
+      if (campo === 'situacion_propiedad') {
+        const esProp = String(valor || '').trim().toLowerCase() === 'propietario';
+        if (!esProp && esNuevo && Number(rolId) !== 3) {
+          siguiente.propietario_nombre = '';
+          siguiente.propietario_correo = '';
+          siguiente.propietario_telefono = '';
+        }
+      }
+      return siguiente;
+    });
   };
 
   const manejarTerritorio = useCallback((nuevoTerr) => {
     setTerritorio(nuevoTerr);
-  }, []);
+  }, new Array());
+
+  const generarEnlaceMapa = (lat, lon) => {
+    if (lat === '' || lon === '' || lat === null || lon === null) return '';
+    return 'https://google.com/maps?q= ' + Number(lat).toFixed(6) + ',' + Number(lon).toFixed(6);
+  };
+
 
   async function geocodificarDireccion() {
-    const q = [form.direccion, territorio.distrito, territorio.provincia, territorio.pais]
-      .filter(Boolean)
-      .join(', ');
-    if (!q.trim()) {
+    const calleLimpia = String(form.direccion || '').split(',')[0].trim();
+    const consultas = [
+      [calleLimpia, territorio.distrito, territorio.provincia, territorio.pais].filter(Boolean).join(', '),
+      [territorio.distrito, territorio.provincia, territorio.pais].filter(Boolean).join(', '),
+    ].filter(Boolean);
+
+    if (consultas.length === 0) {
       alert('Ingresa primero el distrito o la dirección para ubicar las coordenadas.');
       return;
     }
 
     setGeocodificando(true);
     try {
-      const res = await fetch(
-        `https://openstreetmap.org{encodeURIComponent(q)}`
-      );
-      const data = await res.json();
-      if (Array.isArray(data) && data.length > 0) {
+      let encontrado = null;
+      let esExacto = false;
+
+      for (let i = 0; i < consultas.length; i += 1) {
+
+        const url = 'https://' + 'nominatim.' + 'openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(consultas[i]);
+
+        const res = await fetch(url, {
+          headers: { Accept: 'application/json' },
+        });
+        if (!res.ok) continue;
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          encontrado = data[0];
+          esExacto = i === 0 && Boolean(calleLimpia);
+          break;
+        }
+      }
+
+      if (encontrado) {
+        const latStr = Number(encontrado.lat).toFixed(6);
+        const lonStr = Number(encontrado.lon).toFixed(6);
+        const refAuto = String(encontrado.display_name || '')
+          .split(',')
+          .slice(0, 3)
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .join(', ');
+
         setForm((prev) => ({
           ...prev,
-          latitud: Number(data[0].lat).toFixed(6),
-          longitud: Number(data[0].lon).toFixed(6),
-          geocode_precision: form.direccion ? 'direccion' : 'distrito',
+          latitud: latStr,
+          longitud: lonStr,
+          geocode_precision: esExacto ? 'direccion' : 'distrito',
+          referencia_mapa:
+            refAuto || [prev.direccion, territorio.distrito, territorio.provincia].filter(Boolean).join(', '),
+          enlace_mapa: generarEnlaceMapa(latStr, lonStr),
         }));
-      } else {
+      }
+ else {
         alert('No se encontraron coordenadas exactas para esa dirección. Puedes ingresarlas manualmente.');
       }
     } catch {
@@ -189,8 +353,9 @@ export default function ModalPropiedad({
         subtipo_propiedad: form.subtipo_propiedad,
         titulo: form.titulo.trim(),
         tipo_anuncio: form.tipo_anuncio,
-        estado_anuncio: esAdmin ? form.estado_anuncio : 'pausado',
+        estado_anuncio: esNuevo ? 'pausado' : esAdmin ? form.estado_anuncio : 'pausado',
         estado_publicacion: form.estado_publicacion,
+
         estado_propiedad: form.estado_propiedad,
         codigo_ubigeo_id_fk: territorio.codigo_ubigeo_id_fk,
         pais: territorio.pais,
@@ -201,9 +366,12 @@ export default function ModalPropiedad({
         latitud: String(form.latitud || ''),
         longitud: String(form.longitud || ''),
         geocode_precision: form.geocode_precision,
-        referencia_mapa: form.referencia_mapa,
-        enlace_mapa: form.enlace_mapa,
+        referencia_mapa:
+          String(form.referencia_mapa || '').trim() ||
+          [form.direccion, territorio.distrito, territorio.provincia, territorio.pais].filter(Boolean).join(', '),
+        enlace_mapa: generarEnlaceMapa(form.latitud, form.longitud) || form.enlace_mapa,
         direccion: form.direccion,
+
         descripcion: form.descripcion,
         area_terreno: String(form.area_terreno || ''),
         area_construida: String(form.area_construida || ''),
@@ -219,10 +387,14 @@ export default function ModalPropiedad({
         sotano: form.sotano,
         almacen: form.almacen,
         vista: form.vista,
+        propietario_nombre: String(form.propietario_nombre || '').trim(),
+        propietario_correo: String(form.propietario_correo || '').trim(),
+        propietario_telefono: String(form.propietario_telefono || '').trim(),
         caracteristicas: caracteristicas.filter((c) => String(c.nombre || '').trim() !== ''),
-        fotos: esAdmin ? fotosValidas : [],
-        promociones: esAdmin ? promociones : [],
-        recorridos_3d: esAdmin ? recorridos3d : [],
+
+        fotos: esAdmin ? fotosValidas : new Array(),
+        promociones: esAdmin ? promociones : new Array(),
+        recorridos_3d: esAdmin ? recorridos3d : new Array(),
       };
 
       const { data, error } = await supabase.rpc('guardar_propiedad_completa', {
@@ -244,7 +416,6 @@ export default function ModalPropiedad({
       setGuardando(false);
     }
   }
-
   return (
     <div className="fixed inset-0 bg-black/65 z-50 flex items-center justify-center p-2 sm:p-4">
       <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
@@ -270,7 +441,9 @@ export default function ModalPropiedad({
           {esAdmin && (
             <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="text-xs font-bold text-slate-800 block mb-1">Propietario / Colaborador Asignado</label>
+                <label className="text-xs font-bold text-slate-800 block mb-1">
+                  Propietario / Colaborador Asignado
+                </label>
                 <select
                   value={form.usuario_id_fk}
                   onChange={(e) => manejarCambio('usuario_id_fk', e.target.value)}
@@ -283,6 +456,7 @@ export default function ModalPropiedad({
                   ))}
                 </select>
               </div>
+
               <div>
                 <label className="text-xs font-bold text-slate-800 block mb-1">Estado del Anuncio</label>
                 <select
@@ -290,13 +464,14 @@ export default function ModalPropiedad({
                   onChange={(e) => manejarCambio('estado_anuncio', e.target.value)}
                   className="w-full h-10 border border-slate-300 rounded-lg px-2.5 bg-white text-xs font-bold"
                 >
-                  <option value="pausado">Pausado (En revisión)</option>
-                  <option value="activo">Activo (Visible en mapa)</option>
-                  <option value="disponible">Disponible</option>
-                  <option value="cerrado">Cerrado</option>
-                  <option value="expirado">Expirado</option>
+                  {lovs.estadosAnuncio.map((est) => (
+                    <option key={est} value={est}>
+                      {est}
+                    </option>
+                  ))}
                 </select>
               </div>
+
               <div>
                 <label className="text-xs font-bold text-slate-800 block mb-1">Estado Comercial</label>
                 <select
@@ -304,16 +479,16 @@ export default function ModalPropiedad({
                   onChange={(e) => manejarCambio('estado_publicacion', e.target.value)}
                   className="w-full h-10 border border-slate-300 rounded-lg px-2.5 bg-white text-xs"
                 >
-                  <option value="disponible">Disponible</option>
-                  <option value="reservada">Reservada</option>
-                  <option value="vendida">Vendida</option>
-                  <option value="alquilada">Alquilada</option>
+                  {lovs.estadosPublicacion.map((est) => (
+                    <option key={est} value={est}>
+                      {est}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
           )}
-
-<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="sm:col-span-2">
               <label className="text-xs font-bold text-slate-700 block mb-1">Título del Anuncio *</label>
               <input
@@ -343,34 +518,47 @@ export default function ModalPropiedad({
               <select
                 value={form.tipo_propiedad}
                 onChange={(e) => manejarCambio('tipo_propiedad', e.target.value)}
+                required
                 className="w-full h-10 border border-slate-300 rounded-lg px-2.5 bg-white"
               >
-                {['Casa', 'Departamento', 'Terreno', 'Local', 'Oficina', 'Edificio', 'Lote'].map((t) => (
-                  <option key={t} value={t}>{t}</option>
+                <option value="">-- Seleccionar Tipo --</option>
+                {lovs.tiposPropiedad.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Subtipo</label>
-              <input
-                type="text"
+              <label className="text-xs font-bold text-slate-700 block mb-1">Subtipo *</label>
+              <select
                 value={form.subtipo_propiedad}
                 onChange={(e) => manejarCambio('subtipo_propiedad', e.target.value)}
-                placeholder="Ej. Dúplex, Residencial"
-                className="w-full h-10 border border-slate-300 rounded-lg px-3"
-              />
+                className="w-full h-10 border border-slate-300 rounded-lg px-2.5 bg-white"
+              >
+                <option value="">-- Seleccionar Subtipo --</option>
+                {lovs.subtiposPropiedad.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Moneda</label>
+              <label className="text-xs font-bold text-slate-700 block mb-1">Moneda *</label>
               <select
                 value={form.moneda}
                 onChange={(e) => manejarCambio('moneda', e.target.value)}
+                required
                 className="w-full h-10 border border-slate-300 rounded-lg px-2.5 bg-white"
               >
-                <option value="USD">USD ($)</option>
-                <option value="PEN">PEN (S/)</option>
+                {lovs.monedas.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -388,16 +576,32 @@ export default function ModalPropiedad({
             </div>
 
             <div>
+              <label className="text-xs font-bold text-slate-700 block mb-1">Cuota Mantenimiento</label>
+              <input
+                type="number"
+                step="any"
+                min="0"
+                value={form.cuota_mantenimiento}
+                onChange={(e) => manejarCambio('cuota_mantenimiento', e.target.value)}
+                placeholder="Ej. 450"
+                className="w-full h-10 border border-slate-300 rounded-lg px-3"
+              />
+            </div>
+
+            <div>
               <label className="text-xs font-bold text-slate-700 block mb-1">Estado Físico</label>
+
               <select
                 value={form.estado_propiedad}
                 onChange={(e) => manejarCambio('estado_propiedad', e.target.value)}
                 className="w-full h-10 border border-slate-300 rounded-lg px-2.5 bg-white"
               >
-                <option value="usada">Usada</option>
-                <option value="nueva">Nueva / Estreno</option>
-                <option value="en_construccion">En construcción</option>
-                <option value="remodelada">Remodelada</option>
+                <option value="">-- Seleccionar Estado --</option>
+                {lovs.estadosPropiedad.map((ep) => (
+                  <option key={ep} value={ep}>
+                    {ep}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -408,8 +612,7 @@ export default function ModalPropiedad({
             incluirCodigoPostal={true}
             onCambioTerritorial={manejarTerritorio}
           />
-
-<div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
             <div className="sm:col-span-6">
               <label className="text-xs font-bold text-slate-700 block mb-1">Dirección Exacta *</label>
               <input
@@ -421,6 +624,7 @@ export default function ModalPropiedad({
                 className="w-full h-10 border border-slate-300 rounded-lg px-3"
               />
             </div>
+
             <div className="sm:col-span-2">
               <label className="text-xs font-bold text-slate-700 block mb-1">Latitud</label>
               <input
@@ -432,6 +636,7 @@ export default function ModalPropiedad({
                 className="w-full h-10 border border-slate-300 rounded-lg px-2.5 text-xs"
               />
             </div>
+
             <div className="sm:col-span-2">
               <label className="text-xs font-bold text-slate-700 block mb-1">Longitud</label>
               <input
@@ -443,6 +648,7 @@ export default function ModalPropiedad({
                 className="w-full h-10 border border-slate-300 rounded-lg px-2.5 text-xs"
               />
             </div>
+
             <div className="sm:col-span-2">
               <button
                 type="button"
@@ -458,65 +664,197 @@ export default function ModalPropiedad({
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <div>
               <label className="text-xs font-bold text-slate-700 block mb-1">Área Terreno m²</label>
-              <input type="number" step="any" value={form.area_terreno} onChange={(e) => manejarCambio('area_terreno', e.target.value)} className="w-full h-10 border border-slate-300 rounded-lg px-2.5" />
+              <input
+                type="number"
+                step="any"
+                value={form.area_terreno}
+                onChange={(e) => manejarCambio('area_terreno', e.target.value)}
+                className="w-full h-10 border border-slate-300 rounded-lg px-2.5"
+              />
             </div>
             <div>
               <label className="text-xs font-bold text-slate-700 block mb-1">Área Const. m²</label>
-              <input type="number" step="any" value={form.area_construida} onChange={(e) => manejarCambio('area_construida', e.target.value)} className="w-full h-10 border border-slate-300 rounded-lg px-2.5" />
+              <input
+                type="number"
+                step="any"
+                value={form.area_construida}
+                onChange={(e) => manejarCambio('area_construida', e.target.value)}
+                className="w-full h-10 border border-slate-300 rounded-lg px-2.5"
+              />
             </div>
             <div>
               <label className="text-xs font-bold text-slate-700 block mb-1">Dormitorios</label>
-              <input type="number" value={form.habitaciones} onChange={(e) => manejarCambio('habitaciones', e.target.value)} className="w-full h-10 border border-slate-300 rounded-lg px-2.5" />
+              <input
+                type="number"
+                value={form.habitaciones}
+                onChange={(e) => manejarCambio('habitaciones', e.target.value)}
+                className="w-full h-10 border border-slate-300 rounded-lg px-2.5"
+              />
             </div>
             <div>
               <label className="text-xs font-bold text-slate-700 block mb-1">Baños</label>
-              <input type="number" step="0.5" value={form.banos} onChange={(e) => manejarCambio('banos', e.target.value)} className="w-full h-10 border border-slate-300 rounded-lg px-2.5" />
+              <input
+                type="number"
+                step="0.5"
+                value={form.banos}
+                onChange={(e) => manejarCambio('banos', e.target.value)}
+                className="w-full h-10 border border-slate-300 rounded-lg px-2.5"
+              />
             </div>
             <div>
               <label className="text-xs font-bold text-slate-700 block mb-1">Cocheras</label>
-              <input type="number" value={form.estacionamientos} onChange={(e) => manejarCambio('estacionamientos', e.target.value)} className="w-full h-10 border border-slate-300 rounded-lg px-2.5" />
+              <input
+                type="number"
+                value={form.estacionamientos}
+                onChange={(e) => manejarCambio('estacionamientos', e.target.value)}
+                className="w-full h-10 border border-slate-300 rounded-lg px-2.5"
+              />
             </div>
             <div>
               <label className="text-xs font-bold text-slate-700 block mb-1">Año Const.</label>
-              <input type="number" value={form.ano_construccion} onChange={(e) => manejarCambio('ano_construccion', e.target.value)} className="w-full h-10 border border-slate-300 rounded-lg px-2.5" />
+              <input
+                type="number"
+                value={form.ano_construccion}
+                onChange={(e) => manejarCambio('ano_construccion', e.target.value)}
+                className="w-full h-10 border border-slate-300 rounded-lg px-2.5"
+              />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div>
               <label className="text-xs font-bold text-slate-700 block mb-1">Situación Propiedad</label>
-              <select value={form.situacion_propiedad} onChange={(e) => manejarCambio('situacion_propiedad', e.target.value)} className="w-full h-10 border border-slate-300 rounded-lg px-2.5 bg-white text-xs">
-                <option value="Propietario publicado">Propietario publicado</option>
-                <option value="Agente listado">Agente listado</option>
-                <option value="Nueva construcción">Nueva construcción</option>
-                <option value="Pre-ejecución Hipotecaria">Pre-ejecución Hipotecaria</option>
-                <option value="Ejecución hipoteca">Ejecución hipoteca</option>
-                <option value="Subastas">Subastas</option>
-                <option value="Embargos">Embargos</option>
+              <select
+                value={form.situacion_propiedad}
+                onChange={(e) => manejarCambio('situacion_propiedad', e.target.value)}
+                className="w-full h-10 border border-slate-300 rounded-lg px-2.5 bg-white text-xs"
+              >
+                <option value="">-- Seleccionar Situación --</option>
+                {lovs.situacionesPropiedad.map((sp) => (
+                  <option key={sp} value={sp}>
+                    {sp}
+                  </option>
+                ))}
               </select>
             </div>
+
             <div>
               <label className="text-xs font-bold text-slate-700 block mb-1">Sótano</label>
-              <select value={form.sotano} onChange={(e) => manejarCambio('sotano', e.target.value)} className="w-full h-10 border border-slate-300 rounded-lg px-2.5 bg-white">
-                <option value="No">No</option>
-                <option value="Sí">Sí</option>
+              <select
+                value={form.sotano}
+                onChange={(e) => manejarCambio('sotano', e.target.value)}
+                className="w-full h-10 border border-slate-300 rounded-lg px-2.5 bg-white"
+              >
+                <option value="">-- Seleccionar --</option>
+                {lovs.siNo.map((op) => (
+                  <option key={op} value={op}>
+                    {op}
+                  </option>
+                ))}
               </select>
             </div>
+
             <div>
               <label className="text-xs font-bold text-slate-700 block mb-1">Almacén / Depósito</label>
-              <select value={form.almacen} onChange={(e) => manejarCambio('almacen', e.target.value)} className="w-full h-10 border border-slate-300 rounded-lg px-2.5 bg-white">
-                <option value="No">No</option>
-                <option value="Sí">Sí</option>
+              <select
+                value={form.almacen}
+                onChange={(e) => manejarCambio('almacen', e.target.value)}
+                className="w-full h-10 border border-slate-300 rounded-lg px-2.5 bg-white"
+              >
+                <option value="">-- Seleccionar --</option>
+                {lovs.siNo.map((op) => (
+                  <option key={op} value={op}>
+                    {op}
+                  </option>
+                ))}
               </select>
             </div>
+
             <div>
               <label className="text-xs font-bold text-slate-700 block mb-1">Vista</label>
-              <input type="text" value={form.vista} onChange={(e) => manejarCambio('vista', e.target.value)} placeholder="Exterior, Parque, Interior" className="w-full h-10 border border-slate-300 rounded-lg px-3" />
+              <select
+                value={form.vista}
+                onChange={(e) => manejarCambio('vista', e.target.value)}
+                className="w-full h-10 border border-slate-300 rounded-lg px-2.5 bg-white"
+              >
+                <option value="">-- Seleccionar Vista --</option>
+                {lovs.vistas.map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {(form.referencia_mapa || form.enlace_mapa) && (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
+              <span>
+                <strong className="text-emerald-800">Referencia mapa:</strong> {form.referencia_mapa}
+              </span>
+              {form.enlace_mapa && (
+                <a href={form.enlace_mapa} target="_blank" rel="noopener noreferrer" className="font-bold text-[#006aff] hover:underline">
+                  Ver enlace generado ↗
+                </a>
+              )}
+            </div>
+          )}
+
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-3 flex items-center justify-between">
+              <span className="text-xs font-extrabold text-[#002e50] uppercase tracking-wide">
+                Datos del Propietario del Inmueble
+              </span>
+              <span className="text-[11px] font-semibold text-slate-500">
+                {esDuenoDirecto
+                  ? '✓ Autocompletado desde usuario propietario'
+                  : 'Complete los datos del propietario captado'}
+              </span>
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-slate-700 block mb-1">Nombre del Propietario *</label>
+              <input
+                type="text"
+                required
+                readOnly={esDuenoDirecto}
+                value={form.propietario_nombre}
+                onChange={(e) => manejarCambio('propietario_nombre', e.target.value)}
+                placeholder="Nombre completo del dueño"
+                className={`w-full h-10 border border-slate-300 rounded-lg px-3 ${esDuenoDirecto ? 'bg-slate-100 text-slate-600' : 'bg-white'}`}
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-slate-700 block mb-1">Correo del Propietario *</label>
+              <input
+                type="email"
+                required
+                readOnly={esDuenoDirecto}
+                value={form.propietario_correo}
+                onChange={(e) => manejarCambio('propietario_correo', e.target.value)}
+                placeholder="correo@propietario.com"
+                className={`w-full h-10 border border-slate-300 rounded-lg px-3 ${esDuenoDirecto ? 'bg-slate-100 text-slate-600' : 'bg-white'}`}
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-slate-700 block mb-1">Teléfono del Propietario *</label>
+              <input
+                type="text"
+                required
+                readOnly={esDuenoDirecto}
+                value={form.propietario_telefono}
+                onChange={(e) => manejarCambio('propietario_telefono', e.target.value)}
+                placeholder="Ej. +51 999 888 777"
+                className={`w-full h-10 border border-slate-300 rounded-lg px-3 ${esDuenoDirecto ? 'bg-slate-100 text-slate-600' : 'bg-white'}`}
+              />
             </div>
           </div>
 
           <div>
             <label className="text-xs font-bold text-slate-700 block mb-1">Descripción detallada *</label>
+
             <textarea
               rows={3}
               required
@@ -526,32 +864,43 @@ export default function ModalPropiedad({
               className="w-full border border-slate-300 rounded-lg p-3"
             />
           </div>
-
           <div className="border border-slate-200 rounded-xl p-4">
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-bold text-slate-800">Características adicionales</span>
               <button
                 type="button"
-                onClick={() => setCaracteristicas([...caracteristicas, { nombre: '', valor: 'Sí' }])}
+                onClick={() =>
+                  setCaracteristicas([
+                    ...caracteristicas,
+                    { nombre: lovs.caracteristicas[0]?.caracteristica || '', valor: 'Sí' },
+                  ])
+                }
                 className="text-xs font-bold text-[#006aff] hover:underline cursor-pointer"
               >
                 + Añadir característica
               </button>
             </div>
+
             <div className="flex flex-col gap-2">
               {caracteristicas.map((c, idx) => (
                 <div key={idx} className="flex gap-2">
-                  <input
-                    type="text"
+                  <select
                     value={c.nombre}
                     onChange={(e) => {
                       const copia = [...caracteristicas];
                       copia[idx].nombre = e.target.value;
                       setCaracteristicas(copia);
                     }}
-                    placeholder="Ej. Piscina, Parrilla, Vigilancia 24h"
-                    className="flex-1 h-9 border border-slate-300 rounded-lg px-2.5 text-xs"
-                  />
+                    className="flex-1 h-9 border border-slate-300 rounded-lg px-2.5 text-xs bg-white"
+                  >
+                    <option value="">-- Seleccionar Característica --</option>
+                    {lovs.caracteristicas.map((item) => (
+                      <option key={item.codigo || item.caracteristica} value={item.caracteristica}>
+                        {item.caracteristica} {item.tipo ? `(${item.tipo})` : ''}
+                      </option>
+                    ))}
+                  </select>
+
                   <input
                     type="text"
                     value={c.valor}
@@ -563,6 +912,7 @@ export default function ModalPropiedad({
                     placeholder="Valor (Sí)"
                     className="w-28 h-9 border border-slate-300 rounded-lg px-2.5 text-xs"
                   />
+
                   <button
                     type="button"
                     onClick={() => setCaracteristicas(caracteristicas.filter((_, i) => i !== idx))}
@@ -584,17 +934,22 @@ export default function ModalPropiedad({
           ) : (
             <div className="border border-slate-200 rounded-xl p-4">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-bold text-slate-800">Galería de Fotos Cloudinary ({fotos.length}/30)</span>
+                <span className="text-xs font-bold text-slate-800">
+                  Galería de Fotos Cloudinary ({fotos.length}/30)
+                </span>
                 {fotos.length < 30 && (
                   <button
                     type="button"
-                    onClick={() => setFotos([...fotos, { ruta: '', tipo: 'interior' }])}
+                    onClick={() =>
+                      setFotos([...fotos, { ruta: '', tipo: lovs.tiposImagen[0] || '' }])
+                    }
                     className="text-xs font-bold text-[#006aff] hover:underline cursor-pointer"
                   >
                     + Agregar foto
                   </button>
                 )}
               </div>
+
               <div className="flex flex-col gap-2">
                 {fotos.map((f, idx) => (
                   <div key={idx} className="flex items-center gap-2">
@@ -623,11 +978,14 @@ export default function ModalPropiedad({
                         copia[idx].tipo = e.target.value;
                         setFotos(copia);
                       }}
-                      className="w-28 h-9 border border-slate-300 rounded-lg px-2 text-xs bg-white"
+                      className="w-40 h-9 border border-slate-300 rounded-lg px-2 text-xs bg-white"
                     >
-                      <option value="fachada">Fachada</option>
-                      <option value="interior">Interior</option>
-                      <option value="plano">Plano</option>
+                      <option value="">-- Tipo Imagen --</option>
+                      {lovs.tiposImagen.map((ti) => (
+                        <option key={ti} value={ti}>
+                          {ti}
+                        </option>
+                      ))}
                     </select>
                     <button
                       type="button"

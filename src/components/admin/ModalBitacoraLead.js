@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import SelectorFechaHora from '@/components/ui/SelectorFechaHora';
 
 export default function ModalBitacoraLead({ lead, onCerrar, onGuardado }) {
+
   const [tiposActividad, setTiposActividad] = useState([]);
   const [estadosLead, setEstadosLead] = useState([]);
   const [historial, setHistorial] = useState([]);
@@ -193,17 +195,16 @@ export default function ModalBitacoraLead({ lead, onCerrar, onGuardado }) {
               Programar Próximo Recordatorio de Seguimiento
             </h4>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
+            <div>
                 <label className="mb-1 block text-xs font-bold text-slate-700">
                   Fecha y Hora Próxima Llamada
                 </label>
-                <input
-                  type="datetime-local"
+                <SelectorFechaHora
                   value={proximaFecha}
-                  onChange={(e) => setProximaFecha(e.target.value)}
-                  className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs"
+                  onChange={setProximaFecha}
                 />
               </div>
+
               <div>
                 <label className="mb-1 block text-xs font-bold text-slate-700">
                   Nota del Recordatorio

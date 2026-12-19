@@ -4,8 +4,10 @@ export const MODULOS_ADMIN = [
   {
     id: 'inventario_ventas',
     titulo: '1. Inventario, Proyectos y Ventas',
-    tablas: ['propiedad', 'proyectos_desarrolladores', 'caracteristica_propiedad', 'anuncio', 'tasacion_distrital_grafico'],
+    tablas: ['propiedad', 'proyectos_desarrolladores', 'analitica_inventario', 'anuncio', 'tasacion_distrital_grafico'],
   },
+
+
   {
     id: 'corretaje_agentes',
     titulo: '2. Corretaje y CRM',
@@ -36,8 +38,9 @@ export const MODULOS_ADMIN = [
     id: 'administracion_control',
     titulo: '7. Administración y Control',
     soloAdmin: true,
-    tablas: ['panel_ejecutivo_productividad', 'usuario_autenticado', 'articulos_guia', 'configuracion_sistema'],
+    tablas: ['panel_ejecutivo_productividad', 'usuario_autenticado', 'cerraduria', 'articulos_guia', 'configuracion_sistema'],
   },
+
 ];
 
 export const CONFIGURACION_TABLAS_CRUD = {
@@ -93,19 +96,12 @@ export const CONFIGURACION_TABLAS_CRUD = {
     descripcionPreparacion: 'Módulo preparado según estándar PropTech internacional para gestionar constructoras, proyectos en planos/estreno, torres y unidades hijas vinculadas al inventario de ventas.',
     campos: [],
   },
-  caracteristica_propiedad: {
-
-    titulo: 'Características de Propiedad',
-    pk: 'caracteristica_id',
-    campos: [
-      { nombre: 'caracteristica_id', label: 'ID Característica', tipo: 'text', requerido: true },
-      { nombre: 'propiedad_id_fk', label: 'ID Propiedad FK', tipo: 'text', requerido: true },
-      { nombre: 'nombre_caracteristica', label: 'Nombre (Ej: Piscina, Parrilla)', tipo: 'text', requerido: true },
-      { nombre: 'valor_caracteristica', label: 'Valor', tipo: 'text' },
-      { nombre: 'unidad', label: 'Unidad', tipo: 'text' },
-      { nombre: 'tipo_data', label: 'Tipo de Dato', tipo: 'text' },
-    ],
+  analitica_inventario: {
+    titulo: 'Distribución de Propiedades',
+    esVistaPersonalizada: true,
+    campos: [],
   },
+
   anuncio: {
     titulo: 'Anuncios',
     pk: 'anuncio_id',
@@ -119,7 +115,8 @@ export const CONFIGURACION_TABLAS_CRUD = {
       { nombre: 'fecha_publicacion', label: 'Fecha Publicación', tipo: 'date' },
       { nombre: 'fecha_vencimiento', label: 'Fecha Vencimiento', tipo: 'date', soloAdmin: true },
       { nombre: 'estado_pago', label: 'Estado Pago', tipo: 'select', opciones: ['periodo_gratis', 'por_vencer', 'pagado', 'vencido'], soloAdmin: true },
-      { nombre: 'estado_anuncio', label: 'Estado Anuncio', tipo: 'select', opciones: ['activo', 'pausado', 'cerrado', 'expirado', 'disponible'] },
+      { nombre: 'estado_anuncio', label: 'Estado Anuncio', tipo: 'select', lovTabla: 'lov_estado_anuncio', lovColumna: 'estado_anuncio' },
+
     ],
   },
   liquidacion_colaborador: {
@@ -149,19 +146,25 @@ export const CONFIGURACION_TABLAS_CRUD = {
     pk: 'agente_id',
     soloAdmin: true,
     campos: [
+      { nombre: 'tipo_agente', label: 'Tipo Agente (LOV)', tipo: 'select', lovTabla: 'lov_tipo_agente', lovColumna: 'tipo_agente', requerido: true },
+      { nombre: 'cerraduria_id_fk', label: 'ID Empresa / Constructora FK', tipo: 'text' },
       { nombre: 'nombre', label: 'Nombre', tipo: 'text', requerido: true },
       { nombre: 'apellido', label: 'Apellido', tipo: 'text', requerido: true },
       { nombre: 'correo', label: 'Correo Electrónico', tipo: 'email', requerido: true },
       { nombre: 'telefono', label: 'Teléfono Agente', tipo: 'text' },
       { nombre: 'licencia', label: 'Licencia MVCS', tipo: 'text' },
-      { nombre: 'zona_servicio', label: 'Zona Servicio', tipo: 'text' },
+      { nombre: 'ubicacion_id', label: 'ID Distrito (Ubicación)', tipo: 'number' },
+      { nombre: 'zona_servicio', label: 'Distrito Servicio', tipo: 'text', soloTabla: true },
+      { nombre: 'zona_inmobiliaria', label: 'Zona Inmobiliaria', tipo: 'text', soloTabla: true },
       { nombre: 'foto', label: 'Foto (archivo)', tipo: 'text' },
       { nombre: 'descripcion', label: 'Descripción / Experiencia', tipo: 'text' },
-      { nombre: 'prioridad', label: 'Prioridad', tipo: 'number' },
-      { nombre: 'leads', label: 'Máximo Leads', tipo: 'number' },
+      { nombre: 'prioridad', label: 'Prioridad Plan Socio (LOV)', tipo: 'select', lovTabla: 'lov_prioridad_agente', lovColumna: 'prioridad' },
+      { nombre: 'monto_inversion', label: 'Inversión Plan (S/)', tipo: 'number', soloTabla: true },
+      { nombre: 'leads', label: 'Máximo Leads', tipo: 'number', soloTabla: true },
       { nombre: 'leads_recibidos', label: 'Leads Recibidos', tipo: 'number' },
     ],
   },
+
   contacte_agente: {
     titulo: 'Solicitudes a Agentes',
     pk: 'contacte_id',
@@ -174,9 +177,10 @@ export const CONFIGURACION_TABLAS_CRUD = {
       { nombre: 'estado_lead', label: 'Estado Lead', tipo: 'text' },
       { nombre: 'estado_visita', label: 'Estado Visita', tipo: 'text' },
       { nombre: 'tipo_visita', label: 'Tipo Visita', tipo: 'text' },
-      { nombre: 'fecha_contacte', label: 'Fecha Contacto', tipo: 'text' },
+      { nombre: 'fecha_contacte', label: 'Fecha Contacto', tipo: 'datetime-local' },
     ],
   },
+
 
   colaboradores: {
     titulo: 'Colaboradores',
@@ -196,7 +200,8 @@ export const CONFIGURACION_TABLAS_CRUD = {
       { nombre: 'codigo_ubigeo_id_fk', label: 'Ubicación Territorial (País y Distrito)', tipo: 'text', soloFormulario: true, requerido: true },
       { nombre: 'direccion', label: 'Dirección', tipo: 'text', requerido: true },
       { nombre: 'referencia', label: 'Referencia', tipo: 'text', requerido: true },
-      { nombre: 'estado_cuenta', label: 'Estado Cuenta', tipo: 'select', opciones: ['activo', 'pendiente', 'suspendido'], requerido: true },
+      { nombre: 'estado_cuenta', label: 'Estado Cuenta', tipo: 'select', lovTabla: 'lov_estado_cuenta', lovColumna: 'estado_cuenta', requerido: true },
+
     ],
   },
   prestamista: {
@@ -215,6 +220,25 @@ export const CONFIGURACION_TABLAS_CRUD = {
     ],
   },
 
+  cerraduria: {
+    titulo: 'Empresas y Constructoras',
+    pk: 'cerraduria_id',
+    soloAdmin: true,
+    campos: [
+      { nombre: 'cerraduria_id', label: 'ID Empresa', tipo: 'text', soloTabla: true },
+      { nombre: 'tipo_empresa', label: 'Tipo Empresa (LOV)', tipo: 'select', lovTabla: 'lov_tipo_empresa', lovColumna: 'tipo_empresa', requerido: true },
+      { nombre: 'nombre', label: 'Razón Social / Nombre Empresa', tipo: 'text', requerido: true },
+      { nombre: 'correo', label: 'Correo Corporativo', tipo: 'email', requerido: true },
+      { nombre: 'telefono', label: 'Teléfono / WhatsApp', tipo: 'text' },
+      { nombre: 'sitio_web', label: 'Sitio Web', tipo: 'text' },
+      { nombre: 'ubicacion_id', label: 'ID Distrito (Ubicación)', tipo: 'number' },
+      { nombre: 'distrito', label: 'Distrito', tipo: 'text', soloTabla: true },
+      { nombre: 'direccion', label: 'Dirección', tipo: 'text' },
+      { nombre: 'pais', label: 'País', tipo: 'text' },
+      { nombre: 'usuario_id_fk', label: 'ID Usuario Representante FK', tipo: 'text' },
+    ],
+  },
+
   usuario_autenticado: {
     titulo: 'Usuarios y Socios',
     pk: 'usuario_id',
@@ -225,9 +249,13 @@ export const CONFIGURACION_TABLAS_CRUD = {
       { nombre: 'correo', label: 'Correo Electrónico', tipo: 'email', requerido: true },
       { nombre: 'telefono', label: 'Teléfono', tipo: 'text' },
       { nombre: 'rol_id_fk', label: 'Rol ID (3:Prop, 4:Agente, 5:Cerr, 6:Arrend, 8:Admin, 9:Financ, 10:Anunc, 12:Colab, 13:Prestador)', tipo: 'number', requerido: true },
-      { nombre: 'estado_cuenta', label: 'Estado Cuenta', tipo: 'select', opciones: ['activo', 'pendiente', 'suspendido'] },
+      { nombre: 'estado_cuenta', label: 'Estado Cuenta', tipo: 'select', lovTabla: 'lov_estado_cuenta', lovColumna: 'estado_cuenta' },
+      { nombre: 'ubicacion_id', label: 'ID Distrito (Ubicación)', tipo: 'number' },
+      { nombre: 'direccion', label: 'Dirección', tipo: 'text' },
+      { nombre: 'referencia', label: 'Referencia', tipo: 'text' },
     ],
   },
+
 
   visita: {
     titulo: 'Solicitudes de Tours / Visitas',
@@ -236,9 +264,11 @@ export const CONFIGURACION_TABLAS_CRUD = {
       { nombre: 'propiedad_id_fk', label: 'ID Propiedad FK', tipo: 'text', requerido: true },
       { nombre: 'nombre_visita', label: 'Nombre Interesado', tipo: 'text', requerido: true },
       { nombre: 'telefono', label: 'Teléfono', tipo: 'text' },
-      { nombre: 'fecha_visita', label: 'Fecha/Hora Visita', tipo: 'text' },
+      { nombre: 'fecha_visita', label: 'Fecha/Hora Visita', tipo: 'datetime-local' },
       { nombre: 'estado_visita', label: 'Estado Visita', tipo: 'select', opciones: ['pendiente', 'confirmada', 'cancelada', 'completada'] },
-      { nombre: 'estado_lead', label: 'Estado Lead', tipo: 'select', opciones: ['nuevo', 'contactado', 'en_proceso', 'cerrado'] },
+
+      { nombre: 'estado_lead', label: 'Estado Lead', tipo: 'select', lovTabla: 'lov_estado_lead', lovColumna: 'estado_lead' },
+
     ],
   },
   simulacion_hipotecaria: {
@@ -298,14 +328,15 @@ export const CONFIGURACION_TABLAS_CRUD = {
     campos: [
       { nombre: 'oportunidad_id', label: 'ID Oportunidad CRM', tipo: 'text', requerido: true },
       { nombre: 'prestador_usuario_id', label: 'ID Prestador Asignado', tipo: 'text', requerido: true },
-      { nombre: 'tipo_servicio', label: 'Tipo de Servicio', tipo: 'text' },
+      { nombre: 'tipo_servicio', label: 'Tipo de Servicio', tipo: 'select', lovTabla: 'lov_tipo_servicio', lovColumna: 'nombre' },
       { nombre: 'fecha_asignacion', label: 'Fecha Asignación', tipo: 'datetime-local' },
       { nombre: 'fecha_compromiso_entrega', label: 'Fecha Compromiso', tipo: 'datetime-local' },
       { nombre: 'fecha_entrega_real', label: 'Fecha Entrega Real', tipo: 'datetime-local' },
-      { nombre: 'estado_ejecucion', label: 'Estado Ejecución', tipo: 'select', opciones: new Array('pendiente', 'en_ejecucion', 'entregado', 'observado', 'cancelado') },
+      { nombre: 'estado_ejecucion', label: 'Estado Ejecución', tipo: 'select', lovTabla: 'lov_estado_ejecucion', lovColumna: 'estado', lovOrden: 'orden' },
       { nombre: 'entregable_url', label: 'URL Entregable / Informe', tipo: 'text' },
       { nombre: 'observaciones_ejecucion', label: 'Observaciones Ejecución', tipo: 'text' },
-      { nombre: 'feedback_cliente', label: 'Feedback Cliente (CSAT)', tipo: 'select', opciones: new Array('Muy bueno', 'Bueno', 'Regular', 'Malo', 'Pesimo') },
+      { nombre: 'feedback_cliente', label: 'Feedback Cliente (CSAT)', tipo: 'select', lovTabla: 'lov_calificacion_servicio_feedback', lovColumna: 'calificacion', lovOrden: 'orden' },
+
       { nombre: 'comentario_feedback', label: 'Comentario Feedback Cliente', tipo: 'text' },
     ],
   },
@@ -318,13 +349,14 @@ export const CONFIGURACION_TABLAS_CRUD = {
       { nombre: 'oportunidad_id', label: 'ID Oportunidad CRM', tipo: 'text', requerido: true },
       { nombre: 'prestamista_id', label: 'ID Socio Prestamista', tipo: 'text', requerido: true },
       { nombre: 'fecha_asignacion', label: 'Fecha Derivación', tipo: 'datetime-local' },
-      { nombre: 'estado_derivacion', label: 'Estado Derivación', tipo: 'select', opciones: new Array('pendiente', 'en_ejecucion', 'entregado', 'observado', 'cancelado') },
+      { nombre: 'estado_derivacion', label: 'Estado Derivación', tipo: 'select', lovTabla: 'lov_estado_ejecucion', lovColumna: 'estado', lovOrden: 'orden' },
       { nombre: 'monto_credito_aprobado_usd', label: 'Monto Crédito Aprobado (USD)', tipo: 'number' },
       { nombre: 'porcentaje_comision_aplicado', label: '% Comisión Aplicado', tipo: 'number' },
       { nombre: 'monto_comision_usd', label: 'Comisión Calculada (USD)', tipo: 'number' },
       { nombre: 'comision_cobrada', label: 'Comisión Cobrada (true/false)', tipo: 'text' },
       { nombre: 'resultado_detalle', label: 'Resultado / Detalle Banco', tipo: 'text' },
-      { nombre: 'feedback_cliente', label: 'Feedback Cliente (CSAT)', tipo: 'select', opciones: new Array('Muy bueno', 'Bueno', 'Regular', 'Malo', 'Pesimo') },
+      { nombre: 'feedback_cliente', label: 'Feedback Cliente (CSAT)', tipo: 'select', lovTabla: 'lov_calificacion_servicio_feedback', lovColumna: 'calificacion', lovOrden: 'orden' },
+
       { nombre: 'comentario_feedback', label: 'Comentario Feedback Cliente', tipo: 'text' },
     ],
   },

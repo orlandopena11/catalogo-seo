@@ -87,8 +87,11 @@ export default function HeaderPrincipal() {
 
         <div className="flex items-center gap-5 text-base font-semibold text-slate-800">
 
-          <Link href="/guias" className="hidden md:inline hover:text-[#006aff] transition">
+        <Link href="/guias" className="hidden md:inline hover:text-[#006aff] transition">
             Guías
+          </Link>
+          <Link href="/colaboradores" className="hidden sm:inline hover:text-[#006aff] transition">
+            Colaboradores
           </Link>
           <Link href="/socios" className="hidden sm:inline hover:text-[#006aff] transition">
             Anunciar
@@ -96,6 +99,7 @@ export default function HeaderPrincipal() {
           <Link href="/servicios" className="hidden xl:inline hover:text-[#006aff] transition">
             Servicios
           </Link>
+
 
           {!usuarioSesion ? (
             <Link
