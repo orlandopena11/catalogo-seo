@@ -43,9 +43,24 @@ export default function TarjetaPropiedad({ prop }) {
           />
         </Link>
 
-        <span className="absolute top-2.5 left-2.5 bg-[#002e50]/90 text-white text-[10px] font-bold uppercase px-2 py-0.5 rounded max-w-[65%] truncate pointer-events-none">
+        {prop.fecha_valorizacion && (
+          <img
+            src="/escudo-valor-mercado.png"
+            alt="Valor de Mercado Validado"
+            title={`Valor de mercado validado el ${prop.fecha_valorizacion}`}
+            className="absolute -top-1.5 -left-1.5 z-20 w-20 h-20 object-contain drop-shadow-lg pointer-events-none"
+          />
+        )}
+
+        <span
+          className={`absolute top-2.5 ${
+            prop.fecha_valorizacion ? 'left-[74px] max-w-[50%]' : 'left-2.5 max-w-[65%]'
+          } bg-[#002e50]/90 text-white text-[10px] font-bold uppercase px-2 py-0.5 rounded truncate pointer-events-none`}
+        >
           {prop.titulo}
         </span>
+
+
 
         <span
           className={`absolute top-2.5 right-2.5 text-white text-[10px] font-extrabold uppercase px-2 py-0.5 rounded shadow pointer-events-none ${
@@ -54,6 +69,7 @@ export default function TarjetaPropiedad({ prop }) {
         >
           {esVendida ? 'Vendida' : esAlquiler ? 'Alquiler' : 'Venta'}
         </span>
+
 
         {fotos.length > 1 && (
           <>
@@ -100,6 +116,8 @@ export default function TarjetaPropiedad({ prop }) {
             {simbolo}{Number(prop.precio_base || 0).toLocaleString('en-US')}
             {esAlquiler && !esVendida && <span className="text-xs font-semibold text-slate-500"> /mes</span>}
           </p>
+
+
           <p className="text-xs text-slate-700 font-semibold mt-1">
             {prop.habitaciones || 0} Dormitorios | {prop.banos || 0} Baños | {prop.estacionamientos || 0} Estacionamiento
           </p>

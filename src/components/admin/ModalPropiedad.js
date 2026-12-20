@@ -45,8 +45,11 @@ export default function ModalPropiedad({
     estado_publicacion: propiedadEditar?.estado_publicacion || 'disponible',
     estado_propiedad: propiedadEditar?.estado_propiedad || 'usada',
     precio_base: propiedadEditar?.precio_base || '',
+    precio_sin_valorizacion: propiedadEditar?.precio_sin_valorizacion || '',
+    fecha_valorizacion: propiedadEditar?.fecha_valorizacion || '',
     moneda: propiedadEditar?.moneda || 'USD',
     cuota_mantenimiento: propiedadEditar?.cuota_mantenimiento || '',
+
     area_terreno: propiedadEditar?.area_terreno || '',
     area_construida: propiedadEditar?.area_construida || '',
     habitaciones: propiedadEditar?.habitaciones ?? 3,
@@ -69,6 +72,37 @@ export default function ModalPropiedad({
     propietario_correo: propiedadEditar?.propietario_correo || '',
     propietario_telefono: propiedadEditar?.propietario_telefono || '',
   });
+
+  const [valorTasadoInput, setValorTasadoInput] = useState('');
+  const [fechaTasadoInput, setFechaTasadoInput] = useState(
+    () => new Date().toISOString().split('T')[0]
+  );
+
+  function aplicarValorizacionAceptada() {
+    const nuevoValor = Number(valorTasadoInput);
+    if (!nuevoValor || nuevoValor <= 0) {
+      alert('Ingresa el monto válido del Valor de Mercado aprobado por el propietario.');
+      return;
+    }
+    if (!fechaTasadoInput) {
+      alert('Selecciona la fecha de valorización.');
+      return;
+    }
+    const precioAnterior =
+      form.precio_sin_valorizacion || form.precio_base || '';
+
+    setForm((prev) => ({
+      ...prev,
+      precio_sin_valorizacion: precioAnterior,
+      precio_base: String(nuevoValor),
+      fecha_valorizacion: fechaTasadoInput,
+    }));
+    setValorTasadoInput('');
+    alert(
+      `✓ Valorización aplicada en el formulario:\n• Precio anterior respaldado internamente: ${form.moneda} ${Number(precioAnterior || 0).toLocaleString('en-US')}\n• Nuevo Precio Base (Valor de Mercado): ${form.moneda} ${nuevoValor.toLocaleString('en-US')}\n\nHaz clic en "Actualizar Propiedad" al final para guardar en la base de datos.`
+    );
+  }
+
 
 
   const [territorio, setTerritorio] = useState({
@@ -404,12 +438,27 @@ export default function ModalPropiedad({
       if (error) throw new Error(error.message);
       if (!data?.ok) throw new Error('La base de datos no confirmó el guardado.');
 
+      if (esAdmin && data.propiedad_id) {
+        const { error: errorVal } = await supabase
+          .from('propiedad')
+          .update({
+            fecha_valorizacion: form.fecha_valorizacion || null,
+            precio_sin_valorizacion:
+              form.precio_sin_valorizacion !== '' && form.precio_sin_valorizacion !== null
+                ? Number(form.precio_sin_valorizacion)
+                : null,
+          })
+          .eq('propiedad_id', data.propiedad_id);
+        if (errorVal) throw new Error(errorVal.message);
+      }
+
       alert(
         esNuevo
           ? `¡Propiedad ${data.propiedad_id} registrada con éxito! Estado del anuncio: ${data.estado_anuncio.toUpperCase()}.`
           : `¡Propiedad ${data.propiedad_id} actualizada correctamente!`
       );
       onGuardadoExitoso();
+
     } catch (err) {
       alert('Error al guardar propiedad: ' + err.message);
     } finally {
@@ -606,7 +655,106 @@ export default function ModalPropiedad({
             </div>
           </div>
 
+          {esAdmin && (
+            <div className="bg-blue-50/70 border-2 border-[#002e50] rounded-xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <img
+                    src="/escudo-valor-mercado.png"
+                    alt="Escudo Valor de Mercado"
+                    className="w-9 h-9 object-contain"
+                  />
+                  <div>
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#002e50] block">
+                      Certificación Valor de Mercado (Servicio de Valorización)
+                    </span>
+                    <span className="text-[11px] text-slate-600">
+                      Activa el escudo en el catálogo cuando el propietario acepte el Justiprecio calculado.
+                    </span>
+                  </div>
+                </div>
+                {form.fecha_valorizacion && (
+                  <span className="bg-emerald-600 text-white text-[11px] font-extrabold px-3 py-1 rounded-full">
+                    ✓ CERTIFICADA ({form.fecha_valorizacion})
+                  </span>
+                )}
+              </div>
+
+              {form.fecha_valorizacion ? (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white border border-slate-200 rounded-lg p-3 text-xs">
+                  <div>
+                    <span className="text-slate-500 block">Precio Anterior (Solo Admin):</span>
+                    <strong className="text-slate-800">
+                      {form.precio_sin_valorizacion
+                        ? `${form.moneda} ${Number(form.precio_sin_valorizacion).toLocaleString('en-US')}`
+                        : 'Sin registro previo'}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">Fecha de Valorización:</span>
+                    <input
+                      type="date"
+                      value={form.fecha_valorizacion}
+                      onChange={(e) => manejarCambio('fecha_valorizacion', e.target.value)}
+                      className="mt-0.5 h-8 border border-slate-300 rounded px-2 text-xs font-bold"
+                    />
+                  </div>
+                  <div className="flex items-end justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.confirm('¿Deseas quitar la certificación de Valor de Mercado de esta propiedad?')) {
+                          manejarCambio('fecha_valorizacion', '');
+                        }
+                      }}
+                      className="text-red-600 hover:underline font-bold text-xs cursor-pointer"
+                    >
+                      Quitar escudo
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end bg-white border border-slate-200 rounded-lg p-3">
+                  <div className="sm:col-span-5">
+                    <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                      Nuevo Precio Valor de Mercado ({form.moneda})
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      value={valorTasadoInput}
+                      onChange={(e) => setValorTasadoInput(e.target.value)}
+                      placeholder="Ej. 265000"
+                      className="w-full h-9 border border-slate-300 rounded-lg px-3 text-xs"
+                    />
+                  </div>
+                  <div className="sm:col-span-4">
+                    <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                      Fecha de Valorización
+                    </label>
+                    <input
+                      type="date"
+                      value={fechaTasadoInput}
+                      onChange={(e) => setFechaTasadoInput(e.target.value)}
+                      className="w-full h-9 border border-slate-300 rounded-lg px-2.5 text-xs"
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <button
+                      type="button"
+                      onClick={aplicarValorizacionAceptada}
+                      className="w-full h-9 bg-[#002e50] hover:bg-blue-950 text-[#ffb91d] font-extrabold rounded-lg text-xs transition cursor-pointer"
+                    >
+                      Aplicar Valorización
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           <SelectorTerritorial
+
             ubicacionInicial={propiedadEditar}
             codigoPostalInicial={propiedadEditar?.codigo_postal || ''}
             incluirCodigoPostal={true}

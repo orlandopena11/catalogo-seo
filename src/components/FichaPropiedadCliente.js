@@ -426,10 +426,24 @@ export default function FichaPropiedadCliente({ prop, fotos, whatsapp, tasacione
       <div className="max-w-6xl mx-auto px-6 pt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-8">
           <div className="border-b border-slate-200 pb-6 flex flex-wrap justify-between items-start gap-6">
-            <div>
-              <div className="inline-flex items-center gap-2 text-sm font-semibold text-slate-900 mb-1">
-                <span className="w-2.5 h-2.5 rounded-full bg-red-600 inline-block" />
-                {prop.tipo_anuncio === 'Alquiler' ? 'En alquiler' : 'En venta'}
+          <div>
+              <div className="flex flex-wrap items-center gap-2.5 mb-1.5">
+                <div className="inline-flex items-center gap-2 text-sm font-semibold text-slate-900">
+                  <span className="w-2.5 h-2.5 rounded-full bg-red-600 inline-block" />
+                  {prop.tipo_anuncio === 'Alquiler' ? 'En alquiler' : 'En venta'}
+                </div>
+
+                {prop.fecha_valorizacion && (
+                  <span className="inline-flex items-center gap-1.5 bg-[#002e50] text-[#ffb91d] text-xs font-extrabold px-3 py-1 rounded-full shadow-xs">
+                    <img
+                      src="/escudo-valor-mercado.png"
+                      alt="Escudo Valor de Mercado"
+                      className="w-5 h-5 object-contain"
+                    />
+                    Valor de mercado validado el{' '}
+                    {new Date(`${prop.fecha_valorizacion}T12:00:00`).toLocaleDateString('es-PE')}
+                  </span>
+                )}
               </div>
               <h1 className="text-3xl md:text-4xl font-extrabold text-slate-900">
                 {simbolo}{precioBase.toLocaleString('en-US')}
@@ -438,6 +452,7 @@ export default function FichaPropiedadCliente({ prop, fotos, whatsapp, tasacione
                 {prop.direccion || prop.titulo} ({prop.distrito})
               </p>
             </div>
+
 
             <div className="flex gap-8 items-center pt-2">
               <div>
