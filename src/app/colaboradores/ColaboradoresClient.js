@@ -722,7 +722,80 @@ export default function ColaboradoresClient() {
         </div>
       </section>
 
+      <section className="max-w-5xl mx-auto px-6 pb-16">
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-10 shadow-xs">
+          <span className="text-sm font-extrabold uppercase tracking-wider text-[#006aff]">
+            PREGUNTAS FRECUENTES · TRABAJO EN LIMA
+          </span>
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-[#002e50] mt-1.5">
+            Resolvemos tus dudas antes de postular
+          </h2>
+
+          <div className="mt-7 space-y-6 divide-y divide-slate-200">
+            <div className="pt-0">
+              <h3 className="font-extrabold text-lg sm:text-xl text-slate-900">
+                ¿Necesito experiencia previa o contactos para este trabajo en Lima?
+              </h3>
+              <p className="text-base sm:text-[17px] text-slate-700 mt-2 leading-relaxed">
+                No necesitas experiencia previa ni cartera de contactos. Buscamos jóvenes y personas extrovertidas, con facilidad para conversar con propietarios que tienen carteles de “Se Vende” o “Se Alquila” en su fachada y buen manejo de aplicaciones móviles desde su smartphone.
+              </p>
+            </div>
+
+            <div className="pt-5">
+              <h3 className="font-extrabold text-lg sm:text-xl text-slate-900">
+                ¿Qué hago exactamente en campo y qué hace la inmobiliaria?
+              </h3>
+              <p className="text-base sm:text-[17px] text-slate-700 mt-2 leading-relaxed">
+                Tu labor es ágil: ubicas inmuebles en venta o alquiler en tu distrito, conversas cordialmente con el propietario para obtener los datos básicos, tomas {parametros.fotosObligatorias} fotos claras con tu teléfono y subes la información desde nuestra app. Nuestro equipo legal y comercial MVCS se encarga de las visitas, negociación y cierre.
+              </p>
+            </div>
+
+            <div className="pt-5">
+              <h3 className="font-extrabold text-lg sm:text-xl text-slate-900">
+                ¿Cuánto se gana y cuándo realizan los pagos?
+              </h3>
+              <p className="text-base sm:text-[17px] text-slate-700 mt-2 leading-relaxed">
+                Los pagos son semanales vía transferencia bancaria contra emisión de Recibo por Honorarios electrónico (RHE). Ganas desde S/ {parametros.comExpressInicial.toFixed(0)} por cada inmueble validado y publicado, más comisiones en dólares por cierre de venta o alquiler.
+              </p>
+            </div>
+
+            <div className="pt-5">
+              <h3 className="font-extrabold text-lg sm:text-xl text-slate-900">
+                ¿Es un trabajo con horario fijo o de oficina?
+              </h3>
+              <p className="text-base sm:text-[17px] text-slate-700 mt-2 leading-relaxed">
+                No. Es un trabajo de campo 100% flexible y sin horario fijo: tú organizas tus propios días y horas para recorrer las zonas comerciales y residenciales de Lima.
+              </p>
+            </div>
+
+            <div className="pt-5">
+              <h3 className="font-extrabold text-lg sm:text-xl text-slate-900">
+                ¿En qué distritos de Lima puedo captar propiedades?
+              </h3>
+              <p className="text-base sm:text-[17px] text-slate-700 mt-2 leading-relaxed">
+                Puedes trabajar en toda Lima Metropolitana, con alta demanda en Lima Top (Miraflores, San Isidro, Santiago de Surco, La Molina, San Borja, Barranco) y Lima Moderna (Jesús María, Lince, Magdalena del Mar, Pueblo Libre, San Miguel, Surquillo).
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-8 pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <p className="text-base font-bold text-slate-800">
+              ¿Listo para empezar a generar ingresos semanales en tu distrito?
+            </p>
+            <button
+              type="button"
+              onClick={() => setModalPostulacion(true)}
+              className="bg-[#006aff] hover:bg-blue-700 text-white font-extrabold text-base px-7 py-3.5 rounded-xl transition cursor-pointer shrink-0"
+            >
+              Postular Ahora →
+            </button>
+          </div>
+        </div>
+      </section>
+
+
       {modalPostulacion && (
+
         <div
           onClick={(e) => {
             if (e.target === e.currentTarget) setModalPostulacion(false);
