@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import HeaderPrincipal from '@/components/HeaderPrincipal';
+import { resolverUrlPortada } from '@/lib/cloudinary';
+
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL || 'https://' + 'catalogo-seo' + '.' + 'vercel.app';
@@ -113,48 +115,51 @@ export default async function GuiasPage({ searchParams }) {
           </div>
         )}
 
-        {listaArticulos.length > 0 ? (
+{listaArticulos.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {listaArticulos.map((art) => (
-              <Link
-                key={art.id}
-                href={`/guias/${art.slug}`}
-                className="bg-white border border-slate-200 hover:border-[#006aff] rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition flex flex-col"
-              >
-                {art.imagen_portada_url && (
-                  <img
-                    src={art.imagen_portada_url}
-                    alt={art.titulo}
-                    className="w-full aspect-[16/10] object-cover"
-                  />
-                )}
-                <div className="p-5 flex-1 flex flex-col justify-between">
-                  <div>
-                    <span className="text-xs font-bold uppercase tracking-wide text-[#006aff]">
-                      {art.categoria}
-                    </span>
-                    <h2 className="mt-1.5 font-extrabold text-lg leading-snug text-slate-950">
-                      {art.titulo}
-                    </h2>
-                    {art.resumen && (
-                      <p className="mt-2.5 text-sm leading-relaxed text-slate-600 line-clamp-3">
-                        {String(art.resumen).replace(/&nbsp;|&#160;/gi, ' ').replace(/\s+/g, ' ').trim()}
-                      </p>
-                    )}
+            {listaArticulos.map((art) => {
+              const urlPortada = resolverUrlPortada(art.imagen_portada_url);
 
-
-                  </div>
-
-                  {art.tiempo_lectura_min && (
-                    <span className="mt-4 text-[11px] text-slate-400">
-                      {art.tiempo_lectura_min} min de lectura
-                    </span>
+              return (
+                <Link
+                  key={art.id}
+                  href={`/guias/${art.slug}`}
+                  className="bg-white border border-slate-200 hover:border-[#006aff] rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition flex flex-col"
+                >
+                  {urlPortada && (
+                    <img
+                      src={urlPortada}
+                      alt={art.titulo}
+                      className="w-full aspect-[16/10] object-cover"
+                    />
                   )}
-                </div>
-              </Link>
-            ))}
+                  <div className="p-5 flex-1 flex flex-col justify-between">
+                    <div>
+                      <span className="text-xs font-bold uppercase tracking-wide text-[#006aff]">
+                        {art.categoria}
+                      </span>
+                      <h2 className="mt-1.5 font-extrabold text-lg leading-snug text-slate-950">
+                        {art.titulo}
+                      </h2>
+                      {art.resumen && (
+                        <p className="mt-2.5 text-sm leading-relaxed text-slate-600 line-clamp-3">
+                          {String(art.resumen).replace(/&nbsp;|&#160;/gi, ' ').replace(/\s+/g, ' ').trim()}
+                        </p>
+                      )}
+                    </div>
+
+                    {art.tiempo_lectura_min && (
+                      <span className="mt-4 text-[11px] text-slate-400">
+                        {art.tiempo_lectura_min} min de lectura
+                      </span>
+                    )}
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         ) : (
+
           <p className="text-sm text-slate-500">
             No hay artículos publicados para este filtro todavía.
           </p>
