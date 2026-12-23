@@ -108,6 +108,19 @@ export default function SociosClient() {
 
   const [perfilActivo, setPerfilActivo] = useState(null);
   const [enviando, setEnviando] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const rolUrl = params.get('rol');
+    if (rolUrl) {
+      const encontrado = PERFILES_SOCIOS.find((p) => p.id === rolUrl);
+      if (encontrado) {
+        setPerfilActivo(encontrado);
+      }
+    }
+  }, []);
+
   const [planesB2B, setPlanesB2B] = useState([]);
   const [planFundador, setPlanFundador] = useState(null);
   const [cargandoPlanes, setCargandoPlanes] = useState(true);
