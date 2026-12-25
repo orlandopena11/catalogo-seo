@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import SelectorFechaHora from '@/components/ui/SelectorFechaHora';
 
 function esLineaHipoteca(linea) {
+
   return String(linea || '').toLowerCase().includes('hipotec');
 }
 
@@ -344,13 +346,13 @@ export default function ModalAsignacionOportunidad({ lead, onCerrar, onGuardado 
                   <label className="mb-1 block font-bold text-slate-700">
                     Fecha Compromiso de Entrega
                   </label>
-                  <input
-                    type="datetime-local"
+                  <SelectorFechaHora
+                    tipo="datetime-local"
                     value={fechaCompromiso}
-                    onChange={(e) => setFechaCompromiso(e.target.value)}
-                    className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3"
+                    onChange={(nuevoValor) => setFechaCompromiso(nuevoValor)}
                   />
                 </div>
+
               </div>
 
               <div>

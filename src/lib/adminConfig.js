@@ -11,8 +11,9 @@ export const MODULOS_ADMIN = [
   {
     id: 'corretaje_agentes',
     titulo: '2. Corretaje y CRM',
-    tablas: ['crm_seguimiento', 'crm_recordatorios', 'agente_inmobiliario', 'contacte_agente', 'visita'],
+    tablas: ['crm_seguimiento', 'agente_inmobiliario', 'contacte_agente', 'visita'],
   },
+
   {
     id: 'servicios_inmobiliarios',
     titulo: '3. Servicios Inmobiliarios',
@@ -244,6 +245,7 @@ export const CONFIGURACION_TABLAS_CRUD = {
     pk: 'usuario_id',
     soloAdmin: true,
     campos: [
+      { nombre: 'usuario_id', label: 'ID Usuario (UUID)', tipo: 'text', soloLecturaEdicion: true },
       { nombre: 'nombre', label: 'Nombre', tipo: 'text', requerido: true },
       { nombre: 'apellido', label: 'Apellido', tipo: 'text', requerido: true },
       { nombre: 'correo', label: 'Correo Electrónico', tipo: 'email', requerido: true },
@@ -255,6 +257,7 @@ export const CONFIGURACION_TABLAS_CRUD = {
       { nombre: 'referencia', label: 'Referencia', tipo: 'text' },
     ],
   },
+
 
 
   visita: {
@@ -290,17 +293,12 @@ export const CONFIGURACION_TABLAS_CRUD = {
     campos: [],
   },
   crm_seguimiento: {
-    titulo: 'Seguimiento CRM (Leads)',
+    titulo: 'Seguimiento y Agenda CRM',
     soloAdmin: true,
     esVistaPersonalizada: true,
     campos: [],
   },
-  crm_recordatorios: {
-    titulo: 'Recordatorios y Seguimiento',
-    soloAdmin: true,
-    esVistaPersonalizada: true,
-    campos: [],
-  },
+
   productividad_colaboradores: {
     titulo: 'Productividad y KPIs',
     rolesPermitidos: new Array(8, 12),

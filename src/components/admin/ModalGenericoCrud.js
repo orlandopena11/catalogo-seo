@@ -422,7 +422,7 @@ export default function ModalGenericoCrud({
       const payload = {};
 
       config.campos.forEach((c) => {
-        if (c.soloTabla) return;
+        if (c.soloTabla || c.soloLecturaEdicion) return;
         if (c.soloAdmin && !esAdmin) return;
         let val = valores[c.nombre];
         if (val === '' || val === undefined) {
@@ -435,6 +435,7 @@ export default function ModalGenericoCrud({
         payload[c.nombre] = val;
 
       });
+
 
 
       if (usaUbicacionTerritorial) {
@@ -529,6 +530,7 @@ export default function ModalGenericoCrud({
 
   const camposVisibles = config.campos.filter((c) => {
     if (c.soloTabla) return false;
+    if (c.soloLecturaEdicion && esNuevo) return false;
     if (c.soloAdmin && !esAdmin) return false;
     if (tabla === 'colaboradores' && c.nombre === 'codigo_ubigeo_id_fk') return false;
     if (usaUbicacionTerritorial && c.nombre === 'ubicacion_id') return false;
@@ -537,6 +539,7 @@ export default function ModalGenericoCrud({
     }
     return true;
   });
+
 
   async function manejarCambioDepartamentoAdmin(nuevoDepId) {
     setDepIdSel(nuevoDepId);
@@ -595,14 +598,35 @@ export default function ModalGenericoCrud({
               />
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               {camposVisibles.map((campo) => (
-                <div key={campo.nombre}>
+                <div key={campo.nombre} className={campo.soloLecturaEdicion ? 'sm:col-span-2' : ''}>
                   <label className="text-xs font-bold text-slate-700 block mb-1">
                     {campo.label} {campo.requerido ? '*' : ''}
                   </label>
 
-                  {tabla === 'prestamista' && campo.nombre === 'tipo_prestamista' ? (
+                  {campo.soloLecturaEdicion ? (
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        readOnly
+                        disabled
+                        value={valores[campo.nombre] ?? ''}
+                        className="w-full h-10 border border-slate-300 rounded-lg px-3 bg-slate-100 text-slate-600 font-mono text-xs select-all cursor-not-allowed"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(String(valores[campo.nombre] ?? ''));
+                          alert('ID copiado al portapapeles.');
+                        }}
+                        className="h-10 px-3 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs shrink-0 cursor-pointer"
+                      >
+                        Copiar
+                      </button>
+                    </div>
+                  ) : tabla === 'prestamista' && campo.nombre === 'tipo_prestamista' ? (
+
                     <select
                       value={valores[campo.nombre] ?? ''}
                       required={campo.requerido}

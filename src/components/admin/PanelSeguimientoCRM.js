@@ -1,10 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import ModalBitacoraLead from '@/components/admin/ModalBitacoraLead';
 import ModalAsignacionOportunidad from '@/components/admin/ModalAsignacionOportunidad';
-
 
 function normalizarClave(texto) {
   return String(texto || '')
@@ -25,6 +24,15 @@ function obtenerGradienteEtapa(etapa) {
   return 'from-slate-500 to-slate-400';
 }
 
+function obtenerBadgeEtapa(etapa) {
+  const clave = normalizarClave(etapa);
+  if (clave.includes('nuevo')) return 'bg-sky-100 text-sky-800 border-sky-300';
+  if (clave.includes('proceso') || clave.includes('contact')) return 'bg-amber-100 text-amber-900 border-amber-300';
+  if (clave.includes('calific')) return 'bg-emerald-100 text-emerald-800 border-emerald-300';
+  if (clave.includes('cerrad') || clave.includes('ganad')) return 'bg-indigo-100 text-indigo-800 border-indigo-300';
+  if (clave.includes('perdid')) return 'bg-rose-100 text-rose-800 border-rose-300';
+  return 'bg-slate-100 text-slate-800 border-slate-300';
+}
 function evaluarUrgenciaLead(lead) {
   const claveEstado = normalizarClave(lead?.estado_lead);
   if (
@@ -32,7 +40,14 @@ function evaluarUrgenciaLead(lead) {
     claveEstado.includes('ganad') ||
     claveEstado.includes('perdid')
   ) {
-    return { nivel: 0, claseFila: 'bg-white hover:bg-slate-50', badge: null };
+    return {
+      nivel: 0,
+      claseBorde: 'border-slate-200 bg-white',
+      badge: {
+        texto: 'Operación Finalizada',
+        clase: 'bg-slate-100 text-slate-600 border border-slate-300',
+      },
+    };
   }
 
   const ahoraMs = Date.now();
@@ -42,26 +57,51 @@ function evaluarUrgenciaLead(lead) {
     : lead.proxima_accion_fecha || null;
 
   if (!fechaRefIso) {
-    return { nivel: 0, claseFila: 'bg-white hover:bg-slate-50', badge: null };
+    return {
+      nivel: 0,
+      claseBorde: 'border-slate-200 bg-white',
+      badge: {
+        texto: 'Sin recordatorio programado',
+        clase: 'bg-slate-100 text-slate-700 border border-slate-300',
+      },
+    };
   }
 
   const diffHoras = (ahoraMs - new Date(fechaRefIso).getTime()) / (1000 * 60 * 60);
 
-  if (diffHoras < 24) {
-    return { nivel: 0, claseFila: 'bg-white hover:bg-slate-50', badge: null };
+  if (diffHoras < 0) {
+    const horasRestantes = Math.abs(Math.round(diffHoras));
+    if (horasRestantes <= 24) {
+      return {
+        nivel: 1,
+        claseBorde: 'border-amber-300 bg-amber-50/30',
+        badge: {
+          texto: `PARA HOY (en ${horasRestantes}h) — Seguimiento Activo`,
+          clase: 'bg-amber-100 text-amber-900 border border-amber-300',
+        },
+      };
+    }
+    return {
+      nivel: 0,
+      claseBorde: 'border-slate-200 bg-white',
+      badge: {
+        texto: 'Recordatorio Programado',
+        clase: 'bg-emerald-100 text-emerald-800 border border-emerald-300',
+      },
+    };
   }
 
   const dias = Math.floor(diffHoras / 24);
-  const horasRestantes = Math.floor(diffHoras % 24);
-  const textoTiempo = horasRestantes > 0 ? `${dias}d ${horasRestantes}h` : `${dias}d`;
+  const horas = Math.floor(diffHoras % 24);
+  const textoTiempo = dias > 0 ? `${dias}d ${horas}h` : `${Math.max(horas, 1)}h`;
   const motivoTexto = esNuevoSinContacto ? 'sin 1er contacto' : 'cita vencida';
 
   if (diffHoras >= 48) {
     return {
       nivel: 2,
-      claseFila: 'bg-[#ffe4dc] hover:bg-[#ffd5c8]',
+      claseBorde: 'border-red-300 bg-red-50/30',
       badge: {
-        texto: `${textoTiempo} ${motivoTexto} — Llamar hoy`,
+        texto: `ATRASADO ${textoTiempo} (${motivoTexto}) — Contestar Urgente`,
         clase: 'bg-[#e03e1a] text-white',
       },
     };
@@ -69,98 +109,84 @@ function evaluarUrgenciaLead(lead) {
 
   return {
     nivel: 1,
-    claseFila: 'bg-[#fef9c3] hover:bg-[#fef08a]',
+    claseBorde: 'border-amber-300 bg-amber-50/40',
     badge: {
-      texto: `${textoTiempo} ${motivoTexto}`,
+      texto: `VENCIDO ${textoTiempo} (${motivoTexto})`,
       clase: 'bg-amber-400 text-amber-950',
     },
   };
 }
 
+function limpiarTelefonoWa(tel) {
+  const soloDigitos = String(tel || '').replace(/\D/g, '');
+  return soloDigitos.startsWith('51') ? soloDigitos : `51${soloDigitos}`;
+}
 export default function PanelSeguimientoCRM() {
   const [lineasNegocio, setLineasNegocio] = useState([]);
-  const [lineaActiva, setLineaActiva] = useState('');
+  const [lineaFiltro, setLineaFiltro] = useState('TODAS');
   const [tiposServicio, setTiposServicio] = useState([]);
   const [filtroTipoServicio, setFiltroTipoServicio] = useState('');
+  const [soloUrgentes, setSoloUrgentes] = useState(false);
+
   const [leads, setLeads] = useState([]);
+  const [actividadesPorOportunidad, setActividadesPorOportunidad] = useState({});
   const [estados, setEstados] = useState([]);
   const [serviciosProf, setServiciosProf] = useState([]);
   const [planes, setPlanes] = useState([]);
   const [opcionesSiNo, setOpcionesSiNo] = useState([]);
   const [responsables, setResponsables] = useState([]);
+
   const [leadBitacora, setLeadBitacora] = useState(null);
   const [leadAsignacion, setLeadAsignacion] = useState(null);
   const [modalNuevaOportunidad, setModalNuevaOportunidad] = useState(null);
-
   const [guardandoNueva, setGuardandoNueva] = useState(false);
   const [cargando, setCargando] = useState(true);
-  const [anchoTabla, setAnchoTabla] = useState(1250);
-
-  const scrollSuperiorRef = useRef(null);
-  const scrollTablaRef = useRef(null);
-  const tablaRef = useRef(null);
-  const bloqueandoScrollRef = useRef(false);
-
-  const sincronizarScrollDesdeArriba = () => {
-    if (bloqueandoScrollRef.current) return;
-    bloqueandoScrollRef.current = true;
-    if (scrollTablaRef.current && scrollSuperiorRef.current) {
-      scrollTablaRef.current.scrollLeft = scrollSuperiorRef.current.scrollLeft;
-    }
-    requestAnimationFrame(() => {
-      bloqueandoScrollRef.current = false;
-    });
-  };
-
-  const sincronizarScrollDesdeTabla = () => {
-    if (bloqueandoScrollRef.current) return;
-    bloqueandoScrollRef.current = true;
-    if (scrollSuperiorRef.current && scrollTablaRef.current) {
-      scrollSuperiorRef.current.scrollLeft = scrollTablaRef.current.scrollLeft;
-    }
-    requestAnimationFrame(() => {
-      bloqueandoScrollRef.current = false;
-    });
-  };
 
   useEffect(() => {
-    if (tablaRef.current) {
-      setAnchoTabla(tablaRef.current.scrollWidth);
-    }
-  }, [leads, lineaActiva, filtroTipoServicio, cargando]);
-
-  useEffect(() => {
-    cargarCatalogos();
+    cargarTodoCRM();
   }, []);
 
-
-  useEffect(() => {
-    if (lineaActiva) {
-      setFiltroTipoServicio('');
-      cargarLeads();
-    }
-  }, [lineaActiva]);
-
-  const cargarCatalogos = async () => {
-    const [resLineas, resEstados, resServ, resPlanes, resSiNo, resTiposServ, resUsers] =
-      await Promise.all([
-        supabase.from('lov_linea_negocio').select('linea_negocio'),
-        supabase.from('lov_estado_lead').select('estado_lead'),
-        supabase.from('lov_servicios_profesionales').select('nombre'),
-        supabase.from('lov_planes').select('plan_id, nombre_plan, precio_mensual'),
-        supabase.from('lov_si_no').select('si_no'),
-        supabase.from('lov_tipo_servicio').select('nombre').order('nombre', { ascending: true }),
+  const cargarTodoCRM = async () => {
+    setCargando(true);
+    const [
+      resLineas,
+      resEstados,
+      resServ,
+      resPlanes,
+      resSiNo,
+      resTiposServ,
+      resUsers,
+      resLeads,
+      resActividades,
+    ] = await Promise.all([
+      supabase.from('lov_linea_negocio').select('linea_negocio'),
+      supabase.from('lov_estado_lead').select('estado_lead'),
+      supabase.from('lov_servicios_profesionales').select('nombre'),
+      supabase
+        .from('lov_planes')
+        .select('plan_id, nombre_plan, precio_mensual')
+        .ilike('vigente', 'si')
+        .order('precio_mensual', { ascending: true }),
+      supabase.from('lov_si_no').select('si_no'),
+      supabase.from('lov_tipo_servicio').select('nombre').order('nombre', { ascending: true }),
+      supabase
+        .from('usuario_autenticado')
+        .select('usuario_id, nombre, apellido, rol_id_fk, estado_cuenta')
+        .eq('estado_cuenta', 'activo')
+        .order('nombre', { ascending: true }),
         supabase
-          .from('usuario_autenticado')
-          .select('usuario_id, nombre, apellido, rol_id_fk, estado_cuenta')
-          .eq('estado_cuenta', 'activo')
-          .order('nombre', { ascending: true }),
-      ]);
+        .from('crm_oportunidad_lead')
+        .select('*')
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('crm_actividad_seguimiento')
+        .select('*')
+        .order('created_at', { ascending: true }),
+    ]);
+
 
     if (resLineas.data && resLineas.data.length > 0) {
-      const lista = resLineas.data.map((l) => l.linea_negocio);
-      setLineasNegocio(lista);
-      setLineaActiva(lista[0]);
+      setLineasNegocio(resLineas.data.map((l) => l.linea_negocio));
     }
     if (resEstados.data) setEstados(resEstados.data.map((e) => e.estado_lead));
     if (resServ.data) setServiciosProf(resServ.data.map((s) => s.nombre));
@@ -168,8 +194,19 @@ export default function PanelSeguimientoCRM() {
     if (resSiNo.data) setOpcionesSiNo(resSiNo.data.map((item) => item.si_no));
     if (resTiposServ.data) setTiposServicio(resTiposServ.data.map((t) => t.nombre));
     if (resUsers.data) setResponsables(resUsers.data);
-  };
 
+    setLeads(resLeads.data || []);
+
+    const mapaActividades = {};
+    (resActividades.data || []).forEach((act) => {
+      if (!mapaActividades[act.oportunidad_id]) {
+        mapaActividades[act.oportunidad_id] = [];
+      }
+      mapaActividades[act.oportunidad_id].push(act);
+    });
+    setActividadesPorOportunidad(mapaActividades);
+    setCargando(false);
+  };
   const esLineaPlanes = (linea) => normalizarClave(linea).includes('plan');
   const esLineaHipoteca = (linea) => normalizarClave(linea).includes('hipotec');
   const serviciosInmobiliariosLov = tiposServicio.filter(
@@ -178,20 +215,7 @@ export default function PanelSeguimientoCRM() {
   const servicioHipotecaLov =
     tiposServicio.find((t) => normalizarClave(t).includes('hipotec')) || 'hipoteca';
 
-
   const formatearServicio = (valor) => String(valor || '').replace(/_/g, ' ');
-
-  const cargarLeads = async () => {
-    setCargando(true);
-    const { data } = await supabase
-      .from('crm_oportunidad_lead')
-      .select('*')
-      .eq('linea_negocio', lineaActiva)
-      .order('created_at', { ascending: false });
-
-    setLeads(data || []);
-    setCargando(false);
-  };
 
   const actualizarCampoLead = async (id, campo, valor) => {
     await supabase
@@ -199,7 +223,7 @@ export default function PanelSeguimientoCRM() {
       .update({ [campo]: valor, updated_at: new Date().toISOString() })
       .eq('id', id);
 
-    cargarLeads();
+    cargarTodoCRM();
   };
 
   const cambiarLineaNegocioLead = async (lead, nuevaLinea) => {
@@ -215,7 +239,7 @@ export default function PanelSeguimientoCRM() {
     await actualizarCampoLead(lead.id, 'linea_negocio', nuevaLinea);
   };
 
-  const abrirModalVentaCruzada = (leadOrigen = null) => {
+  const abrirModalOportunidad = (leadOrigen = null) => {
     if (leadOrigen) {
       const confirmado = window.confirm(
         `¿Usted creará otra oportunidad de negocio para este mismo cliente (${leadOrigen.nombre_cliente})?`
@@ -223,9 +247,11 @@ export default function PanelSeguimientoCRM() {
       if (!confirmado) return;
     }
 
-    const otraLinea =
-      lineasNegocio.find((l) => l !== (leadOrigen?.linea_negocio || lineaActiva)) ||
-      lineaActiva;
+    const lineaInicial = leadOrigen
+      ? lineasNegocio.find((l) => l !== leadOrigen.linea_negocio) || lineasNegocio[0] || ''
+      : lineaFiltro !== 'TODAS'
+        ? lineaFiltro
+        : lineasNegocio[0] || '';
 
     setModalNuevaOportunidad({
       origenId: leadOrigen?.id || null,
@@ -234,8 +260,8 @@ export default function PanelSeguimientoCRM() {
       whatsapp: leadOrigen?.whatsapp || '',
       correo: leadOrigen?.correo || '',
       ubicacion_territorial_id: leadOrigen?.ubicacion_territorial_id || null,
-      linea_negocio: otraLinea,
-      tipo_servicio: esLineaHipoteca(otraLinea)
+      linea_negocio: lineaInicial,
+      tipo_servicio: esLineaHipoteca(lineaInicial)
         ? servicioHipotecaLov
         : serviciosInmobiliariosLov[0] || '',
       plan_id: planes[0]?.plan_id || '',
@@ -246,13 +272,12 @@ export default function PanelSeguimientoCRM() {
         : '',
     });
   };
-
   const guardarNuevaOportunidad = async (e) => {
     e.preventDefault();
     if (!modalNuevaOportunidad) return;
     setGuardandoNueva(true);
 
-    const estadoInicial = estados[0];
+    const estadoInicial = estados[0] || 'nuevo';
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -294,117 +319,135 @@ export default function PanelSeguimientoCRM() {
       .select('id')
       .single();
 
-
     if (error) {
       setGuardandoNueva(false);
       alert(`No se pudo crear la oportunidad: ${error.message}`);
       return;
     }
 
-    if (creada?.id && modalNuevaOportunidad.nota_inicial.trim()) {
+    if (creada?.id) {
       await supabase.from('crm_actividad_seguimiento').insert([
         {
           oportunidad_id: creada.id,
           tipo_actividad: 'Nota interna',
           estado_lead_registrado: estadoInicial,
-          resumen_conversacion: modalNuevaOportunidad.nota_inicial.trim(),
+          resumen_conversacion:
+            modalNuevaOportunidad.nota_inicial.trim() ||
+            'Oportunidad registrada manualmente en CRM.',
           registrado_por: user?.id || null,
         },
       ]);
     }
 
-    const lineaDestino = modalNuevaOportunidad.linea_negocio;
     setGuardandoNueva(false);
     setModalNuevaOportunidad(null);
-    if (lineaDestino === lineaActiva) {
-      cargarLeads();
-    } else {
-      setLineaActiva(lineaDestino);
-    }
+    cargarTodoCRM();
   };
 
-  const leadsFiltrados = (
-    filtroTipoServicio ? leads.filter((l) => l.tipo_servicio === filtroTipoServicio) : leads
-  )
-    .map((lead) => ({ ...lead, _alerta: evaluarUrgenciaLead(lead) }))
-    .sort((a, b) => {
-      if (b._alerta.nivel !== a._alerta.nivel) {
-        return b._alerta.nivel - a._alerta.nivel;
-      }
-      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-    });
+  const leadsPorLinea = useMemo(() => {
+    if (lineaFiltro === 'TODAS') return leads;
+    return leads.filter((l) => l.linea_negocio === lineaFiltro);
+  }, [leads, lineaFiltro]);
 
-  const totalCriticos = leadsFiltrados.filter((l) => l._alerta.nivel === 2).length;
-  const totalAdvertencia = leadsFiltrados.filter((l) => l._alerta.nivel === 1).length;
+  const leadsFiltrados = useMemo(() => {
+    return leadsPorLinea
+      .filter((l) => (filtroTipoServicio ? l.tipo_servicio === filtroTipoServicio : true))
+      .map((lead) => ({ ...lead, _alerta: evaluarUrgenciaLead(lead) }))
+      .filter((l) => (soloUrgentes ? l._alerta.nivel > 0 : true))
+      .sort((a, b) => {
+        if (b._alerta.nivel !== a._alerta.nivel) {
+          return b._alerta.nivel - a._alerta.nivel;
+        }
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      });
+  }, [leadsPorLinea, filtroTipoServicio, soloUrgentes]);
 
+  const totalCriticos = leadsPorLinea.filter((l) => evaluarUrgenciaLead(l).nivel === 2).length;
+  const totalAdvertencia = leadsPorLinea.filter((l) => evaluarUrgenciaLead(l).nivel === 1).length;
   return (
     <div className="space-y-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Seguimiento Comercial (CRM)</h2>
+          <h2 className="text-xl font-bold text-[#002e50]">
+            Seguimiento Comercial y Agenda CRM
+          </h2>
           <p className="text-sm text-slate-500">
-            Controla oportunidades y bitácora de Servicios Inmobiliarios, Planes de Anuncios e Hipoteca
+            Visualiza cada oportunidad de negocio junto con todas sus etapas de seguimiento en un solo lugar
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <label htmlFor="selector-linea-crm" className="text-xs font-extrabold text-slate-700">
+              Línea de Negocio:
+            </label>
+            <select
+              id="selector-linea-crm"
+              value={lineaFiltro}
+              onChange={(e) => {
+                setLineaFiltro(e.target.value);
+                setFiltroTipoServicio('');
+              }}
+              className="h-9 rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-extrabold text-[#002e50]"
+            >
+              <option value="TODAS">Todas las Líneas ({leads.length})</option>
+              {lineasNegocio.map((linea) => (
+                <option key={linea} value={linea}>
+                  {linea} ({leads.filter((l) => l.linea_negocio === linea).length})
+                </option>
+              ))}
+            </select>
+          </div>
+
           <button
             type="button"
-            onClick={() => abrirModalVentaCruzada(null)}
-            className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700"
+            onClick={() => abrirModalOportunidad(null)}
+            className="cursor-pointer rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700"
           >
-            + Nuevo Lead
+            + Nueva Oportunidad
           </button>
 
-          <div className="inline-flex rounded-xl bg-slate-100 p-1">
-            {lineasNegocio.map((linea) => (
-              <button
-                key={linea}
-                type="button"
-                onClick={() => setLineaActiva(linea)}
-                className={`rounded-lg px-4 py-2 text-xs font-bold transition ${
-                  lineaActiva === linea
-                    ? 'bg-[#006aff] text-white shadow'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {linea}
-              </button>
-            ))}
-          </div>
+          <button
+            type="button"
+            onClick={cargarTodoCRM}
+            className="cursor-pointer rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+          >
+            ↻ Actualizar
+          </button>
         </div>
       </div>
-
       {!cargando && estados.length > 0 && (
         <div className="rounded-xl bg-slate-900 p-5 text-white shadow-inner">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold uppercase tracking-wider text-slate-200">
-                Embudo de Conversión — {lineaActiva}
+                Embudo de Conversión — {lineaFiltro === 'TODAS' ? 'Todas las Líneas' : lineaFiltro}
               </h3>
               <p className="text-xs text-slate-400">
-                Total de oportunidades registradas en esta línea: {leads.length}
+                Total de oportunidades en esta vista: {leadsPorLinea.length}
               </p>
             </div>
             <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-emerald-300">
               Valor Pipeline: US${' '}
-              {leads
+              {leadsPorLinea
                 .reduce((acc, item) => acc + Number(item.valor_estimado_usd || 0), 0)
                 .toLocaleString('en-US')}
             </span>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {estados.map((etapa) => {
-              const cantidad = leads.filter((l) => l.estado_lead === etapa).length;
+              const cantidad = leadsPorLinea.filter((l) => l.estado_lead === etapa).length;
               const maxCantidad = Math.max(
-                ...estados.map((e) => leads.filter((l) => l.estado_lead === e).length),
+                ...estados.map((e) => leadsPorLinea.filter((l) => l.estado_lead === e).length),
                 1
               );
               const porcentajeAncho =
                 cantidad === 0 ? 4 : Math.max((cantidad / maxCantidad) * 100, 8);
               const porcentajeTotal =
-                leads.length > 0 ? ((cantidad / leads.length) * 100).toFixed(1) : '0.0';
+                leadsPorLinea.length > 0
+                  ? ((cantidad / leadsPorLinea.length) * 100).toFixed(1)
+                  : '0.0';
               const gradiente = obtenerGradienteEtapa(etapa);
 
               return (
@@ -413,7 +456,7 @@ export default function PanelSeguimientoCRM() {
                     {etapa}
                   </div>
                   <div className="col-span-8 flex items-center gap-3 sm:col-span-9">
-                    <div className="h-7 flex-1 overflow-hidden rounded-lg bg-slate-800 p-0.5">
+                    <div className="h-6 flex-1 overflow-hidden rounded-lg bg-slate-800 p-0.5">
                       <div
                         style={{ width: `${porcentajeAncho}%` }}
                         className={`h-full rounded-md bg-gradient-to-r ${gradiente} transition-all duration-500`}
@@ -430,14 +473,14 @@ export default function PanelSeguimientoCRM() {
         </div>
       )}
 
-{cargando ? (
-        <p className="text-sm text-slate-500">Cargando oportunidades...</p>
+      {cargando ? (
+        <p className="text-sm text-slate-500">Cargando oportunidades y seguimientos...</p>
       ) : (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="flex flex-wrap items-center gap-2.5 text-xs">
               <label htmlFor="filtro-tipo-servicio" className="font-bold text-slate-700">
-                Filtrar por Tipo de Servicio:
+                Tipo de Servicio:
               </label>
               <select
                 id="filtro-tipo-servicio"
@@ -445,7 +488,7 @@ export default function PanelSeguimientoCRM() {
                 onChange={(e) => setFiltroTipoServicio(e.target.value)}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold capitalize text-slate-800"
               >
-                <option value="">Todos ({leads.length})</option>
+                <option value="">Todos ({leadsPorLinea.length})</option>
                 {tiposServicio.map((ts) => (
                   <option key={ts} value={ts}>
                     {formatearServicio(ts)}
@@ -453,221 +496,319 @@ export default function PanelSeguimientoCRM() {
                 ))}
               </select>
 
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-bold text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={soloUrgentes}
+                  onChange={(e) => setSoloUrgentes(e.target.checked)}
+                />
+                Solo urgentes / vencidos
+              </label>
+
               {totalCriticos > 0 && (
                 <span className="rounded-full bg-[#e03e1a] px-3 py-1 text-[11px] font-extrabold text-white shadow-xs">
-                  {totalCriticos} sin atención ≥ 2 días
+                  {totalCriticos} críticos (≥ 48h)
                 </span>
               )}
               {totalAdvertencia > 0 && (
                 <span className="rounded-full bg-amber-400 px-3 py-1 text-[11px] font-extrabold text-amber-950 shadow-xs">
-                  {totalAdvertencia} sin atención ≥ 1 día
+                  {totalAdvertencia} para hoy / vencidos
                 </span>
               )}
             </div>
 
-            <span className="text-xs text-slate-500">
-              Mostrando <strong>{leadsFiltrados.length}</strong> oportunidad(es)
+            <span className="text-xs text-slate-600">
+              Mostrando <strong>{leadsFiltrados.length}</strong> oportunidad(es) de negocio
             </span>
           </div>
-
-          <div className="space-y-1">
-            <div
-              ref={scrollSuperiorRef}
-              onScroll={sincronizarScrollDesdeArriba}
-              className="overflow-x-auto rounded-t-lg border border-b-0 border-slate-200 bg-slate-100"
-            >
-              <div style={{ width: `${anchoTabla}px`, height: '1px' }} />
+          {leadsFiltrados.length === 0 ? (
+            <div className="rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+              No hay oportunidades registradas con los filtros seleccionados.
             </div>
+          ) : (
+            <div className="space-y-5">
+              {leadsFiltrados.map((lead, index) => {
+                const historialEtapas = actividadesPorOportunidad[lead.id] || [];
+                return (
+                  <div
+                    key={lead.id}
+                    className={`overflow-hidden rounded-2xl border-2 shadow-xs transition-all ${lead._alerta.claseBorde}`}
+                  >
+                    <div className="p-4 sm:p-5">
+                      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/80 pb-3">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-md bg-[#002e50] px-2.5 py-0.5 font-mono text-xs font-extrabold text-white">
+                              Oportunidad #{index + 1}
+                            </span>
+                            <span className="rounded-md bg-blue-100 px-2.5 py-0.5 text-xs font-extrabold text-blue-900">
+                              {lead.linea_negocio}
+                            </span>
+                            {lead.tipo_servicio && (
+                              <span className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-bold capitalize text-blue-800">
+                                {formatearServicio(lead.tipo_servicio)}
+                              </span>
+                            )}
+                            <span
+                              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${lead._alerta.badge.clase}`}
+                            >
+                              {lead._alerta.badge.texto}
+                            </span>
+                          </div>
 
-            <div
-              ref={scrollTablaRef}
-              onScroll={sincronizarScrollDesdeTabla}
-              className="overflow-x-auto rounded-b-lg border border-slate-200"
-            >
-              <table ref={tablaRef} className="min-w-full divide-y divide-slate-200 text-sm">
-
-              <thead className="bg-slate-50">
-                <tr>
-                  <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-600">Prospecto</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-600">Tipo Servicio</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-600">Etapa</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-600">Oferta / Plan</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-600">Promo 3M Gratis</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-600">Valor Est. USD</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-600">Próximo Contacto</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold uppercase text-slate-600">Seguimiento</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-
-              {leadsFiltrados.map((lead) => (
-                  <tr key={lead.id} className={`transition-colors ${lead._alerta.claseFila}`}>
-                    <td className="px-4 py-3">
-                      <div className="font-semibold text-slate-900">{lead.nombre_cliente}</div>
-                      <div className="text-xs text-slate-600">
-                        {lead.whatsapp} · {lead.correo}
-                      </div>
-                      {lead._alerta.badge && (
-                        <span
-                          className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${lead._alerta.badge.clase}`}
-                        >
-                          {lead._alerta.badge.texto}
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="px-4 py-3">
-                      {lead.tipo_servicio ? (
-                        <span
-                          title="Motivo inicial por el cual el cliente registró sus datos"
-                          className="inline-block rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-bold capitalize text-blue-800"
-                        >
-                          {formatearServicio(lead.tipo_servicio)}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-slate-400">Sin definir</span>
-                      )}
-                    </td>
-
-                    <td className="px-4 py-3">
-                      <select
-                        value={lead.estado_lead}
-                        onChange={(e) => actualizarCampoLead(lead.id, 'estado_lead', e.target.value)}
-                        className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium"
-                      >
-                        {estados.map((est) => (
-                          <option key={est} value={est}>
-                            {est}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-
-                    <td className="px-4 py-3">
-                      {lineaActiva === lineasNegocio[0] ? (
-                        <select
-                          value={lead.servicio_profesional || ''}
-                          onChange={(e) =>
-                            actualizarCampoLead(lead.id, 'servicio_profesional', e.target.value)
-                          }
-                          className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
-                        >
-                          <option value="">-- Seleccionar --</option>
-                          {serviciosProf.map((s) => (
-                            <option key={s} value={s}>
-                              {s}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <select
-                          value={lead.plan_id || ''}
-                          onChange={(e) => actualizarCampoLead(lead.id, 'plan_id', e.target.value)}
-                          className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
-                        >
-                          <option value="">-- Seleccionar --</option>
-                          {planes.map((p) => (
-                            <option key={p.plan_id} value={p.plan_id}>
-                              {p.nombre_plan}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    </td>
-
-                    <td className="px-4 py-3">
-                      <select
-                        value={lead.aplica_promo_3m_gratis}
-                        onChange={(e) =>
-                          actualizarCampoLead(lead.id, 'aplica_promo_3m_gratis', e.target.value)
-                        }
-                        className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
-                      >
-                        {opcionesSiNo.map((op) => (
-                          <option key={op} value={op}>
-                            {op}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-
-                    <td className="px-4 py-3 font-semibold text-emerald-700">
-                      {lead.valor_estimado_usd
-                        ? `$ ${Number(lead.valor_estimado_usd).toLocaleString('en-US')}`
-                        : '-'}
-                    </td>
-
-                    <td className="px-4 py-3 text-xs text-slate-700">
-                      {lead.proxima_accion_fecha
-                        ? new Date(lead.proxima_accion_fecha).toLocaleString('es-PE', {
-                            timeZone: 'America/Lima',
-                          })
-                        : 'Sin agendar'}
-                      {lead.proxima_accion_nota && (
-                        <div
-                          className="max-w-[200px] truncate text-[11px] text-slate-500"
-                          title={lead.proxima_accion_nota}
-                        >
-                          {lead.proxima_accion_nota}
+                          <h3 className="text-base font-extrabold text-slate-900 sm:text-lg">
+                            {lead.nombre_cliente}
+                          </h3>
+                          <p className="text-xs text-slate-600">
+                            <strong>WhatsApp:</strong> {lead.whatsapp || '—'} ·{' '}
+                            <strong>Correo:</strong> {lead.correo || '—'} ·{' '}
+                            <strong>Registrado:</strong>{' '}
+                            {new Date(lead.created_at).toLocaleString('es-PE', {
+                              timeZone: 'America/Lima',
+                            })}
+                          </p>
                         </div>
-                      )}
-                    </td>
 
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                      <button
+                        <div className="flex flex-wrap items-center gap-2">
+                          {lead.whatsapp && (
+                            <a
+                              href={`https://wa.me{limpiarTelefonoWa(lead.whatsapp)}?text=${encodeURIComponent(
+                                `Hola ${lead.nombre_cliente}, te saluda el equipo de Inmobiliaria Orlando Peña respecto a tu consulta${lead.tipo_servicio ? ` de ${formatearServicio(lead.tipo_servicio)}` : ''}.`
+                              )}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700"
+                            >
+                              WhatsApp
+                            </a>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => setLeadBitacora(lead)}
+                            className="cursor-pointer rounded-lg bg-[#006aff] px-3 py-1.5 text-xs font-extrabold text-white shadow-xs hover:bg-blue-700"
+                          >
+                            + Registrar Etapa / Seguimiento
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setLeadAsignacion(lead)}
+                            title="Asignar a Banco/Caja o Prestador de Servicios"
+                            className="cursor-pointer rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-extrabold text-white shadow-xs hover:bg-indigo-700"
+                          >
+                            Asignar
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => abrirModalOportunidad(lead)}
+                            title="Crear otra oportunidad adicional para este cliente"
+                            className="cursor-pointer rounded-lg border border-emerald-600 bg-white px-2.5 py-1.5 text-xs font-extrabold text-emerald-700 hover:bg-emerald-50"
+                          >
+                            + Oportunidad
+                          </button>
+                        </div>
+                      </div>
+                      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">
+                            Etapa Actual
+                          </label>
+                          <select
+                            value={lead.estado_lead}
+                            onChange={(e) =>
+                              actualizarCampoLead(lead.id, 'estado_lead', e.target.value)
+                            }
+                            className={`h-9 w-full rounded-lg border px-2.5 text-xs font-extrabold capitalize ${obtenerBadgeEtapa(
+                              lead.estado_lead
+                            )}`}
+                          >
+                            {estados.map((est) => (
+                              <option key={est} value={est}>
+                                {est}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">
+                            Oferta / Plan
+                          </label>
+                          {esLineaPlanes(lead.linea_negocio) ? (
+                            <select
+                              value={lead.plan_id || ''}
+                              onChange={(e) =>
+                                actualizarCampoLead(lead.id, 'plan_id', e.target.value || null)
+                              }
+                              className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold"
+                            >
+                              <option value="">-- Seleccionar Plan --</option>
+                              {planes.map((p) => (
+                                <option key={p.plan_id} value={p.plan_id}>
+                                  {p.nombre_plan}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <select
+                              value={lead.servicio_profesional || ''}
+                              onChange={(e) =>
+                                actualizarCampoLead(
+                                  lead.id,
+                                  'servicio_profesional',
+                                  e.target.value || null
+                                )
+                              }
+                              className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold"
+                            >
+                              <option value="">-- Seleccionar Servicio --</option>
+                              {serviciosProf.map((s) => (
+                                <option key={s} value={s}>
+                                  {s}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">
+                            Quiere Algún Servicio
+                          </label>
+                          <select
+                            value={lead.quiere_algun_servicio || 'No'}
+                            onChange={(e) =>
+                              actualizarCampoLead(lead.id, 'quiere_algun_servicio', e.target.value)
+                            }
+                            className={`h-9 w-full rounded-lg border px-2.5 text-xs font-extrabold ${
+                              String(lead.quiere_algun_servicio || '').toLowerCase() === 'si'
+                                ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                                : 'border-slate-300 bg-white text-slate-700'
+                            }`}
+                          >
+                            {opcionesSiNo.map((op) => (
+                              <option key={op} value={op}>
+                                {op}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">
+                            Mover Línea de Negocio
+                          </label>
+                          <select
+                            value={lead.linea_negocio}
+                            onChange={(e) => cambiarLineaNegocioLead(lead, e.target.value)}
+                            className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700"
+                          >
+                            {lineasNegocio.map((ln) => (
+                              <option key={ln} value={ln}>
+                                {ln}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-100/80 px-3 py-2 text-xs text-slate-700">
+                        <div>
+                          <strong>Próximo Recordatorio:</strong>{' '}
+                          {lead.proxima_accion_fecha
+                            ? new Date(lead.proxima_accion_fecha).toLocaleString('es-PE', {
+                                timeZone: 'America/Lima',
+                              })
+                            : 'Sin agendar'}
+                          {lead.proxima_accion_nota && (
+                            <span className="text-slate-500">
+                              {' '}
+                              — <em>{lead.proxima_accion_nota}</em>
+                            </span>
+                          )}
+                        </div>
+                        {lead.valor_estimado_usd && (
+                          <span className="font-extrabold text-emerald-700">
+                            Valor Est.: US$ {Number(lead.valor_estimado_usd).toLocaleString('en-US')}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="border-t border-slate-200 bg-slate-50/90 px-4 py-3.5 sm:px-5">
+                      <div className="mb-2.5 flex items-center justify-between">
+                        <h4 className="text-xs font-extrabold uppercase tracking-wide text-slate-700">
+                          Seguimiento por Etapas de esta Oportunidad ({historialEtapas.length})
+                        </h4>
+                        <button
                           type="button"
                           onClick={() => setLeadBitacora(lead)}
-                          className="rounded-lg bg-[#006aff] px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-blue-700"
+                          className="cursor-pointer text-xs font-extrabold text-[#006aff] hover:underline"
                         >
-                          Bitácora
+                          + Agregar nueva etapa / actividad
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setLeadAsignacion(lead)}
-                          title="Asignar a Banco/Caja (Hipoteca) o Prestador de Servicios y registrar Feedback"
-                          className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-extrabold text-white shadow-xs hover:bg-indigo-700"
-                        >
-                          Asignar
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => abrirModalVentaCruzada(lead)}
-
-                          title="Registrar una oportunidad adicional para este mismo cliente (Venta Cruzada)"
-                          className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700"
-                        >
-                          + Oportunidad
-                        </button>
-                        <select
-                          aria-label="Mover línea de negocio"
-                          value={lead.linea_negocio}
-                          onChange={(e) => cambiarLineaNegocioLead(lead, e.target.value)}
-                          className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700"
-                        >
-                          {lineasNegocio.map((ln) => (
-                            <option key={ln} value={ln}>
-                              {ln}
-                            </option>
-                          ))}
-                        </select>
                       </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+
+                      {historialEtapas.length === 0 ? (
+                        <p className="text-xs italic text-slate-400">
+                          Aún no hay etapas o actividades registradas en la bitácora de esta oportunidad.
+                        </p>
+                      ) : (
+                        <div className="space-y-2 border-l-2 border-blue-300 pl-3.5">
+                          {historialEtapas.map((act, idxAct) => (
+                            <div
+                              key={act.id}
+                              className="rounded-xl border border-slate-200 bg-white p-2.5 text-xs shadow-2xs"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-mono text-[11px] font-bold text-slate-400">
+                                    #{idxAct + 1}
+                                  </span>
+                                  {act.estado_lead_registrado && (
+                                    <span
+                                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold capitalize ${obtenerBadgeEtapa(
+                                        act.estado_lead_registrado
+                                      )}`}
+                                    >
+                                      Etapa: {act.estado_lead_registrado}
+                                    </span>
+                                  )}
+                                  <span className="rounded-md bg-slate-100 px-2 py-0.5 font-bold text-slate-700">
+                                    {act.tipo_actividad}
+                                  </span>
+                                  {act.resultado_contacto && (
+                                    <span className="text-[11px] font-semibold text-indigo-700">
+                                      Resultado: {act.resultado_contacto}
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="text-[11px] text-slate-500">
+                                  {new Date(act.created_at).toLocaleString('es-PE', {
+                                    timeZone: 'America/Lima',
+                                  })}
+                                </span>
+                              </div>
+                              <p className="mt-1.5 text-slate-700">{act.resumen_conversacion}</p>
+
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          </div>
+          )}
         </div>
       )}
-
-
-{leadBitacora && (
+      {leadBitacora && (
         <ModalBitacoraLead
           lead={leadBitacora}
           onCerrar={() => setLeadBitacora(null)}
-          onGuardado={cargarLeads}
+          onGuardado={cargarTodoCRM}
         />
       )}
 
@@ -675,10 +816,9 @@ export default function PanelSeguimientoCRM() {
         <ModalAsignacionOportunidad
           lead={leadAsignacion}
           onCerrar={() => setLeadAsignacion(null)}
-          onGuardado={cargarLeads}
+          onGuardado={cargarTodoCRM}
         />
       )}
-
 
       {modalNuevaOportunidad && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
@@ -688,7 +828,7 @@ export default function PanelSeguimientoCRM() {
                 <span className="inline-block rounded-full bg-emerald-100 px-3 py-0.5 text-xs font-extrabold text-emerald-800">
                   {modalNuevaOportunidad.origenId
                     ? 'Venta Cruzada (Mismo Cliente)'
-                    : 'Nuevo Prospecto CRM'}
+                    : 'Nueva Oportunidad CRM'}
                 </span>
                 <h3 className="mt-1 text-lg font-extrabold text-[#002e50]">
                   Registrar Nueva Oportunidad
@@ -703,14 +843,14 @@ export default function PanelSeguimientoCRM() {
               <button
                 type="button"
                 onClick={() => setModalNuevaOportunidad(null)}
-                className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600 hover:bg-slate-200"
+                className="cursor-pointer rounded-lg bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600 hover:bg-slate-200"
               >
                 ✕
               </button>
             </div>
 
             <form onSubmit={guardarNuevaOportunidad} className="mt-4 space-y-3 text-xs">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block font-bold text-slate-700">Línea de Negocio *</label>
                   <select
@@ -739,7 +879,7 @@ export default function PanelSeguimientoCRM() {
                 {esLineaPlanes(modalNuevaOportunidad.linea_negocio) ? (
                   <div>
                     <label className="mb-1 block font-bold text-slate-700">
-                      Plan de Anuncio (`lov_planes`) *
+                      Plan de Anuncio Vigente *
                     </label>
                     <select
                       required
@@ -792,7 +932,6 @@ export default function PanelSeguimientoCRM() {
                   </div>
                 )}
               </div>
-
               {esLineaHipoteca(modalNuevaOportunidad.linea_negocio) && (
                 <div>
                   <label className="mb-1 block font-bold text-slate-700">
@@ -817,7 +956,6 @@ export default function PanelSeguimientoCRM() {
                   </select>
                 </div>
               )}
-
 
               <div>
                 <label className="mb-1 block font-bold text-slate-700">
@@ -892,7 +1030,7 @@ export default function PanelSeguimientoCRM() {
                 <textarea
                   rows={2}
                   required
-                  placeholder="Ej. Cliente consultó por valorización y también quiere publicar su departamento con plan destacado."
+                  placeholder="Ej. Cliente consultó por valorización y también quiere publicar su departamento."
                   value={modalNuevaOportunidad.nota_inicial}
                   onChange={(e) =>
                     setModalNuevaOportunidad({
@@ -907,7 +1045,7 @@ export default function PanelSeguimientoCRM() {
               <button
                 type="submit"
                 disabled={guardandoNueva}
-                className="w-full rounded-xl bg-emerald-600 py-3 font-extrabold text-white shadow hover:bg-emerald-700 disabled:opacity-50"
+                className="w-full cursor-pointer rounded-xl bg-emerald-600 py-3 font-extrabold text-white shadow hover:bg-emerald-700 disabled:opacity-50"
               >
                 {guardandoNueva ? 'Registrando oportunidad...' : 'Crear Nueva Oportunidad en CRM'}
               </button>

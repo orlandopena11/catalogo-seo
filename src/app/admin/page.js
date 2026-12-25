@@ -2,7 +2,7 @@
 
 import ModalValidacionTipoCambio from '@/components/admin/ModalValidacionTipoCambio';
 import PanelSeguimientoCRM from '@/components/admin/PanelSeguimientoCRM';
-import PanelRecordatoriosSeguimiento from '@/components/admin/PanelRecordatoriosSeguimiento';
+
 
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -430,9 +430,8 @@ export default function AdminPanelPage() {
             </div>
           ) : tablaActiva === 'crm_seguimiento' ? (
             <PanelSeguimientoCRM />
-          ) : tablaActiva === 'crm_recordatorios' ? (
-            <PanelRecordatoriosSeguimiento />
           ) : tablaActiva === 'productividad_colaboradores' ? (
+
             <GraficoProductividad usuarioActual={usuario} rolId={rolId} modoVista="colaboradores" />
           ) : tablaActiva === 'panel_ejecutivo_productividad' ? (
             <GraficoProductividad usuarioActual={usuario} rolId={rolId} modoVista="ejecutivo" />
@@ -478,9 +477,32 @@ export default function AdminPanelPage() {
                         className={`border-b border-slate-200 transition-colors ${estiloEtapa.claseFila}`}
                       >
 
-                    {columnasVisibles.slice(0, 10).map((col) => (
-                      <td key={col.nombre} className="py-3 px-3.5 max-w-[240px] truncate">
-                        {col.nombre === 'estado_lead' && estiloEtapa.badgeClase && fila[col.nombre] ? (
+{columnasVisibles.slice(0, 10).map((col) => (
+                      <td
+                        key={col.nombre}
+                        title={fila[col.nombre] != null ? String(fila[col.nombre]) : ''}
+                        className={`py-3 px-3.5 ${
+                          col.nombre === 'usuario_id'
+                            ? 'whitespace-nowrap font-mono text-xs text-slate-700'
+                            : 'max-w-[240px] truncate'
+                        }`}
+                      >
+                        {col.nombre === 'usuario_id' && fila[col.nombre] ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <span>{String(fila[col.nombre])}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard.writeText(String(fila[col.nombre]));
+                                alert('ID de usuario copiado al portapapeles.');
+                              }}
+                              title="Copiar UUID completo"
+                              className="bg-slate-200 hover:bg-slate-300 text-slate-700 font-sans font-bold px-1.5 py-0.5 rounded text-[10px] cursor-pointer"
+                            >
+                              Copiar
+                            </button>
+                          </div>
+                        ) : col.nombre === 'estado_lead' && estiloEtapa.badgeClase && fila[col.nombre] ? (
                           <span
                             className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-extrabold capitalize ${estiloEtapa.badgeClase}`}
                           >
@@ -491,6 +513,7 @@ export default function AdminPanelPage() {
                         )}
                       </td>
                     ))}
+
 
 
                     {(puedeEditar || puedeEliminar) && (
