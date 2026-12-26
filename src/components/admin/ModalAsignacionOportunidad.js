@@ -28,6 +28,20 @@ export default function ModalAsignacionOportunidad({ lead, onCerrar, onGuardado 
   const [prestadorUsuarioId, setPrestadorUsuarioId] = useState('');
   const [fechaCompromiso, setFechaCompromiso] = useState('');
   const [observaciones, setObservaciones] = useState('');
+  const [tarifarioServicios, setTarifarioServicios] = useState([]);
+  const [valorVentaPropiedad, setValorVentaPropiedad] = useState('');
+  const [montoServicio, setMontoServicio] = useState('');
+  const [monedaServicio, setMonedaServicio] = useState('PEN');
+
+  const nombreServActual = String(lead?.servicio_profesional || lead?.tipo_servicio || '').toLowerCase().trim();
+  const servicioTarifarioActivo = tarifarioServicios.find((t) => {
+    const n = String(t.nombre || '').toLowerCase().trim();
+    return n === nombreServActual || (nombreServActual && n.includes(nombreServActual)) || (n && nombreServActual.includes(n));
+  });
+  const pctComisionServicio = Number(servicioTarifarioActivo?.porcentaje_comision || 0);
+  const esServicioPorcentaje = pctComisionServicio > 0;
+
+
 
   useEffect(() => {
     if (lead?.id) {
@@ -60,15 +74,17 @@ export default function ModalAsignacionOportunidad({ lead, onCerrar, onGuardado 
           .order('fecha_asignacion', { ascending: false }),
       ]);
 
+      const asignadosList = resAsig.data || [];
+      setAsignaciones(asignadosList);
+
       if (resPrest.data) {
         setPrestamistas(resPrest.data);
-        if (resPrest.data.length > 0 && !prestamistaId) {
-          setPrestamistaId(resPrest.data[0].prestamista_id);
-        }
+        const idsYaAsignados = new Set(asignadosList.map((a) => a.prestamista_id));
+        const disponible = resPrest.data.find((p) => !idsYaAsignados.has(p.prestamista_id));
+        setPrestamistaId(disponible ? disponible.prestamista_id : '');
       }
-      if (resAsig.data) setAsignaciones(resAsig.data);
     } else {
-        const { data: rolesData } = await supabase
+      const { data: rolesData } = await supabase
         .from('rol')
         .select('rol_id, nombres_rol')
         .in('nombres_rol', ['administrador', 'prestador de servicios']);
@@ -78,7 +94,6 @@ export default function ModalAsignacionOportunidad({ lead, onCerrar, onGuardado 
           ? rolesData.map((r) => r.rol_id)
           : new Array(8, 13);
 
-
       const queryUsuarios = supabase
         .from('usuario_autenticado')
         .select('usuario_id, nombre, apellido, correo, rol_id_fk')
@@ -86,14 +101,17 @@ export default function ModalAsignacionOportunidad({ lead, onCerrar, onGuardado 
         .in('rol_id_fk', rolIds)
         .order('nombre', { ascending: true });
 
-
-      const [resUsers, resAsigServ] = await Promise.all([
+      const [resUsers, resAsigServ, resTarifas] = await Promise.all([
         queryUsuarios,
         supabase
           .from('asignacion_servicio_ejecucion')
           .select('*, usuario_autenticado(nombre, apellido, correo)')
           .eq('oportunidad_id', lead.id)
           .order('fecha_asignacion', { ascending: false }),
+        supabase
+          .from('lov_servicios_profesionales')
+          .select('nombre, monto_servicio, porcentaje_comision, moneda, vigente')
+          .ilike('vigente', 'si'),
       ]);
 
       if (resUsers.data) {
@@ -103,7 +121,31 @@ export default function ModalAsignacionOportunidad({ lead, onCerrar, onGuardado 
         }
       }
       if (resAsigServ.data) setAsignaciones(resAsigServ.data);
+
+      if (resTarifas.data) {
+        setTarifarioServicios(resTarifas.data);
+        const servMatch = resTarifas.data.find((t) => {
+          const n = String(t.nombre || '').toLowerCase();
+          return (
+            n === nombreServActual ||
+            (nombreServActual.includes('corretaje') && n.includes('corretaje')) ||
+            (nombreServActual.includes('valorizacion') && n.includes('valorizacion')) ||
+            (nombreServActual.includes('legal') && n.includes('legal')) ||
+            (nombreServActual.includes('marketing') && n.includes('marketing'))
+          );
+        });
+
+        if (servMatch) {
+          setMonedaServicio(servMatch.moneda || (esCorretajeVenta ? 'USD' : 'PEN'));
+          if (Number(servMatch.porcentaje_comision || 0) > 0) {
+            setMontoServicio('0');
+          } else {
+            setMontoServicio(String(servMatch.monto_servicio || 0));
+          }
+        }
+      }
     }
+
   };
 
   const handleAsignar = async (e) => {
@@ -111,6 +153,19 @@ export default function ModalAsignacionOportunidad({ lead, onCerrar, onGuardado 
     setGuardando(true);
 
     if (esHipoteca) {
+      if (!prestamistaId) {
+        setGuardando(false);
+        alert('Todos los representantes financieros registrados ya tienen asignada esta oportunidad.');
+        return;
+      }
+
+      const yaAsignado = asignaciones.some((a) => a.prestamista_id === prestamistaId);
+      if (yaAsignado) {
+        setGuardando(false);
+        alert('Esta oportunidad ya fue asignada a este representante financiero. Elige otro representante o entidad.');
+        return;
+      }
+
       const socio = prestamistas.find((p) => p.prestamista_id === prestamistaId);
       const { error } = await supabase.from('asignacion_prestamista_hipoteca').insert([
         {
@@ -126,6 +181,7 @@ export default function ModalAsignacionOportunidad({ lead, onCerrar, onGuardado 
         alert(`No se pudo asignar el prestamista: ${error.message}`);
         return;
       }
+
 
       if (socio?.correo) {
         let ultimaSimulacion = null;
@@ -169,17 +225,31 @@ export default function ModalAsignacionOportunidad({ lead, onCerrar, onGuardado 
       setResultadoDetalle('');
     } else {
       const ejecutor = prestadores.find((u) => u.usuario_id === prestadorUsuarioId);
+      const ventaNum = esServicioPorcentaje && valorVentaPropiedad ? Number(valorVentaPropiedad) : null;
+      const montoNum = esServicioPorcentaje
+        ? ventaNum && ventaNum > 0
+          ? Number((ventaNum * pctComisionServicio).toFixed(2))
+          : 0
+        : montoServicio
+          ? Number(montoServicio)
+          : 0;
+
       const { error } = await supabase.from('asignacion_servicio_ejecucion').insert([
         {
           oportunidad_id: lead.id,
           prestador_usuario_id: prestadorUsuarioId,
           tipo_servicio: lead.tipo_servicio || null,
+          valor_venta_propiedad: ventaNum,
+          monto_servicio: montoNum,
+          moneda: monedaServicio || servicioTarifarioActivo?.moneda || 'PEN',
+
           fecha_compromiso_entrega: fechaCompromiso
             ? new Date(fechaCompromiso).toISOString()
             : null,
           observaciones_ejecucion: observaciones.trim() || null,
         },
       ]);
+
 
       if (error) {
         setGuardando(false);
@@ -282,15 +352,34 @@ export default function ModalAsignacionOportunidad({ lead, onCerrar, onGuardado 
                     {prestamistas.length === 0 && (
                       <option value="">-- Registra primero un prestamista en Admin --</option>
                     )}
-                    {prestamistas.map((p) => (
-                      <option key={p.prestamista_id} value={p.prestamista_id}>
-                        {p.nombre} ({p.tipo_prestamista}) — Com:{' '}
-                        {Number(p.porcentaje_comision) > 0
-                          ? `${(Number(p.porcentaje_comision) * 100).toFixed(2)}%`
-                          : `US$ ${Number(p.monto_fijo_comision_usd || 0)}`}
-                      </option>
-                    ))}
+                    {prestamistas.every((p) =>
+                      asignaciones.some((a) => a.prestamista_id === p.prestamista_id)
+                    ) &&
+                      prestamistas.length > 0 && (
+                        <option value="">
+                          -- Todos los representantes disponibles ya fueron asignados --
+                        </option>
+                      )}
+                    {prestamistas.map((p) => {
+                      const yaAsignado = asignaciones.some(
+                        (a) => a.prestamista_id === p.prestamista_id
+                      );
+                      return (
+                        <option
+                          key={p.prestamista_id}
+                          value={p.prestamista_id}
+                          disabled={yaAsignado}
+                        >
+                          {p.nombre} ({p.tipo_prestamista}) — Com:{' '}
+                          {Number(p.porcentaje_comision) > 0
+                            ? `${(Number(p.porcentaje_comision) * 100).toFixed(2)}%`
+                            : `US$ ${Number(p.monto_fijo_comision_usd || 0)}`}
+                          {yaAsignado ? ' [YA ASIGNADO]' : ''}
+                        </option>
+                      );
+                    })}
                   </select>
+
                 </div>
 
                 <div>
@@ -355,6 +444,66 @@ export default function ModalAsignacionOportunidad({ lead, onCerrar, onGuardado 
 
               </div>
 
+              {esServicioPorcentaje ? (
+                <div className="grid grid-cols-1 gap-3 rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block font-bold text-emerald-950">
+                      Valor en que se vendió la propiedad ({monedaServicio})
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      placeholder="Completar al cerrar venta"
+                      value={valorVentaPropiedad}
+                      onChange={(e) => setValorVentaPropiedad(e.target.value)}
+                      className="h-10 w-full rounded-lg border border-emerald-300 bg-white px-3 font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-bold text-emerald-950">
+                      Comisión ({(pctComisionServicio * 100).toFixed(2)}% desde Tarifario)
+                    </label>
+                    <input
+                      type="text"
+                      readOnly
+                      value={`${monedaServicio} ${(
+                        (Number(valorVentaPropiedad) || 0) * pctComisionServicio
+                      ).toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+                      className="h-10 w-full rounded-lg border border-emerald-200 bg-emerald-100/70 px-3 font-extrabold text-emerald-900"
+                    />
+                  </div>
+                </div>
+
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block font-bold text-slate-700">
+                      Monto del Servicio (Tarifario)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={montoServicio}
+                      onChange={(e) => setMontoServicio(e.target.value)}
+                      className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-bold text-slate-700">Moneda</label>
+                    <select
+                      value={monedaServicio}
+                      onChange={(e) => setMonedaServicio(e.target.value)}
+                      className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 font-bold"
+                    >
+                      <option value="PEN">PEN (Soles)</option>
+                      <option value="USD">USD (Dólares)</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label className="mb-1 block font-bold text-slate-700">
                   Instrucciones / Alcance del Servicio
@@ -372,13 +521,14 @@ export default function ModalAsignacionOportunidad({ lead, onCerrar, onGuardado 
 
           <button
             type="submit"
-            disabled={guardando || (esHipoteca && prestamistas.length === 0)}
+            disabled={guardando || (esHipoteca && !prestamistaId)}
             className="w-full rounded-xl bg-indigo-600 py-2.5 text-xs font-extrabold text-white shadow hover:bg-indigo-700 disabled:opacity-50"
           >
             {guardando
               ? 'Asignando y enviando correo...'
               : 'Guardar Asignación y Notificar por Correo'}
           </button>
+
         </form>
 
         <div className="mt-6 border-t border-slate-200 pt-4">

@@ -3,11 +3,12 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase'; // Verifica si tu ruta es @/lib/supabase o @/utils/supabase
 
-export default function ModalValidacionTipoCambio() {
+export default function ModalValidacionTipoCambio({ onActualizado }) {
   const [mostrarModal, setMostrarModal] = useState(false);
-  const [tipoCambio, setTipoCambio] = useState('3.47');
+  const [tipoCambio, setTipoCambio] = useState('');
   const [ultimaFecha, setUltimaFecha] = useState('');
   const [guardando, setGuardando] = useState(false);
+
 
   useEffect(() => {
     verificarTipoCambioDiario();
@@ -26,16 +27,16 @@ export default function ModalValidacionTipoCambio() {
 
     if (perfil?.rol_id_fk !== 8) return;
 
-    // 2. Consultar tipo_cambio_usd en configuracion_sistema
-    const { data: config } = await supabase
+    // 2. Consultar el último valor vigente de tipo_cambio_usd en configuracion_sistema
+    const { data: config, error: configError } = await supabase
       .from('configuracion_sistema')
       .select('valor, updated_at')
       .eq('clave', 'tipo_cambio_usd')
-      .single();
+      .maybeSingle();
 
-    if (!config) return;
+    if (configError || !config) return;
 
-    setTipoCambio(String(config.valor));
+    setTipoCambio(config.valor !== null && config.valor !== undefined ? String(config.valor) : '');
     setUltimaFecha(config.updated_at);
 
     // 3. Comparar fecha actual (Lima) vs última confirmación
@@ -51,32 +52,50 @@ export default function ModalValidacionTipoCambio() {
 
   const confirmarOActualizar = async (e) => {
     e.preventDefault();
-    const valorNumerico = parseFloat(tipoCambio);
-    if (isNaN(valorNumerico) || valorNumerico <= 0) return;
+    const valorNormalizado = String(tipoCambio).replace(',', '.').trim();
+    const valorNumerico = parseFloat(valorNormalizado);
+    if (isNaN(valorNumerico) || valorNumerico <= 0) {
+      alert('Ingresa un tipo de cambio válido mayor a 0.');
+      return;
+    }
 
     setGuardando(true);
     const { data: { user } } = await supabase.auth.getUser();
 
-    const { error } = await supabase
+    const { data: filasActualizadas, error } = await supabase
       .from('configuracion_sistema')
       .update({
         valor: valorNumerico,
         updated_by: user?.id ?? null,
         updated_at: new Date().toISOString(),
       })
-      .eq('clave', 'tipo_cambio_usd');
+      .eq('clave', 'tipo_cambio_usd')
+      .select('valor');
 
-    if (!error) {
-      await supabase.from('sistema_log').insert({
-        fecha_hora: new Date().toISOString(),
-        tabla: 'configuracion_sistema',
-        estado: 'OK',
-        mensaje_detalle: `Admin confirmó/actualizó tipo_cambio_usd a ${valorNumerico}`,
-      });
-      setMostrarModal(false);
+    if (error) {
+      setGuardando(false);
+      alert(`No se pudo actualizar el Tipo de Cambio: ${error.message}`);
+      return;
     }
+
+    if (!filasActualizadas || filasActualizadas.length === 0) {
+      setGuardando(false);
+      alert('No se modificó ninguna fila en configuracion_sistema. Verifica el rol del usuario.');
+      return;
+    }
+
+    await supabase.from('sistema_log').insert({
+      fecha_hora: new Date().toISOString(),
+      tabla: 'configuracion_sistema',
+      estado: 'OK',
+      mensaje_detalle: `Admin confirmó/actualizó tipo_cambio_usd a ${valorNumerico}`,
+    });
+
+    setMostrarModal(false);
     setGuardando(false);
+    if (onActualizado) onActualizado();
   };
+
 
   if (!mostrarModal) return null;
 

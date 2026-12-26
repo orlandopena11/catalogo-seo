@@ -121,7 +121,17 @@ function limpiarTelefonoWa(tel) {
   const soloDigitos = String(tel || '').replace(/\D/g, '');
   return soloDigitos.startsWith('51') ? soloDigitos : `51${soloDigitos}`;
 }
+
+function normalizarClaveCliente(lead) {
+  const telLimpio = String(lead?.whatsapp || '').replace(/\D/g, '').slice(-9);
+  if (telLimpio.length >= 7) return `TEL:${telLimpio}`;
+  const mailLimpio = String(lead?.correo || '').toLowerCase().trim();
+  if (mailLimpio) return `MAIL:${mailLimpio}`;
+  return `ID:${lead?.id}`;
+}
+
 export default function PanelSeguimientoCRM() {
+
   const [lineasNegocio, setLineasNegocio] = useState([]);
   const [lineaFiltro, setLineaFiltro] = useState('TODAS');
   const [tiposServicio, setTiposServicio] = useState([]);
@@ -139,8 +149,12 @@ export default function PanelSeguimientoCRM() {
   const [leadBitacora, setLeadBitacora] = useState(null);
   const [leadAsignacion, setLeadAsignacion] = useState(null);
   const [modalNuevaOportunidad, setModalNuevaOportunidad] = useState(null);
+  const [modalFusionar, setModalFusionar] = useState(null);
+  const [destinoFusionId, setDestinoFusionId] = useState('');
+  const [fusionando, setFusionando] = useState(false);
   const [guardandoNueva, setGuardandoNueva] = useState(false);
   const [cargando, setCargando] = useState(true);
+
 
   useEffect(() => {
     cargarTodoCRM();
@@ -277,7 +291,6 @@ export default function PanelSeguimientoCRM() {
     if (!modalNuevaOportunidad) return;
     setGuardandoNueva(true);
 
-    const estadoInicial = estados[0] || 'nuevo';
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -294,6 +307,67 @@ export default function PanelSeguimientoCRM() {
 
     const planIdFinal = esPlanes ? modalNuevaOportunidad.plan_id || null : null;
 
+    // Verificar si el cliente ya tiene una oportunidad abierta (por WhatsApp o correo)
+    const telNuevo = String(modalNuevaOportunidad.whatsapp || '').replace(/\D/g, '').slice(-9);
+    const correoNuevo = String(modalNuevaOportunidad.correo || '').toLowerCase().trim();
+
+    const oportunidadAbiertaExistente = leads.find((l) => {
+      const claveEst = normalizarClave(l.estado_lead);
+      const estaCerrada =
+        claveEst.includes('cerrad') || claveEst.includes('ganad') || claveEst.includes('perdid');
+      if (estaCerrada) return false;
+
+      const telExist = String(l.whatsapp || '').replace(/\D/g, '').slice(-9);
+      const correoExist = String(l.correo || '').toLowerCase().trim();
+
+      const coincideTel = telNuevo.length >= 7 && telExist === telNuevo;
+      const coincideCorreo = correoNuevo !== '' && correoExist === correoNuevo;
+      return coincideTel || coincideCorreo;
+    });
+
+    if (oportunidadAbiertaExistente) {
+      const detalleServicio = esPlanes
+        ? `Plan ${planIdFinal}`
+        : formatearServicio(tipoServicioFinal || lineaElegida);
+
+      const { error: errSeg } = await supabase.from('crm_actividad_seguimiento').insert([
+        {
+          oportunidad_id: oportunidadAbiertaExistente.id,
+          tipo_actividad: 'Seguimiento Nuevo Requerimiento',
+          estado_lead_registrado: oportunidadAbiertaExistente.estado_lead,
+          resumen_conversacion:
+            `[${lineaElegida} - ${detalleServicio}] ` +
+            (modalNuevaOportunidad.nota_inicial.trim() ||
+              'Nuevo seguimiento agregado al cliente existente.'),
+          registrado_por: user?.id || null,
+        },
+      ]);
+
+      if (errSeg) {
+        setGuardandoNueva(false);
+        alert(`No se pudo agregar el seguimiento al cliente existente: ${errSeg.message}`);
+        return;
+      }
+
+      await supabase
+        .from('crm_oportunidad_lead')
+        .update({
+          proxima_accion_fecha: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+          proxima_accion_nota: `Nuevo seguimiento: ${detalleServicio}`,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', oportunidadAbiertaExistente.id);
+
+      setGuardandoNueva(false);
+      setModalNuevaOportunidad(null);
+      alert(
+        `El cliente "${oportunidadAbiertaExistente.nombre_cliente}" ya tiene una oportunidad abierta. No se creó un duplicado: se agregó un nuevo seguimiento a su oportunidad actual.`
+      );
+      cargarTodoCRM();
+      return;
+    }
+
+    const estadoInicial = estados[0] || 'nuevo';
     const { data: creada, error } = await supabase
       .from('crm_oportunidad_lead')
       .insert([
@@ -344,10 +418,124 @@ export default function PanelSeguimientoCRM() {
     cargarTodoCRM();
   };
 
+
+  const oportunidadesPorCliente = useMemo(() => {
+    const mapa = {};
+    leads.forEach((l) => {
+      const clave = normalizarClaveCliente(l);
+      if (!mapa[clave]) mapa[clave] = [];
+      mapa[clave].push(l);
+    });
+    return mapa;
+  }, [leads]);
+
+  const abrirModalFusion = (leadDuplicado) => {
+    const clave = normalizarClaveCliente(leadDuplicado);
+    const candidatas = (oportunidadesPorCliente[clave] || []).filter(
+      (o) => o.id !== leadDuplicado.id
+    );
+    if (candidatas.length === 0) return;
+    setModalFusionar({ origen: leadDuplicado, candidatas });
+    setDestinoFusionId(candidatas[0].id);
+  };
+
+  const ejecutarFusionOportunidad = async (e) => {
+    e.preventDefault();
+    if (!modalFusionar?.origen?.id || !destinoFusionId) return;
+
+    const origen = modalFusionar.origen;
+    const destino = modalFusionar.candidatas.find((c) => c.id === destinoFusionId);
+    if (!destino) return;
+
+    const confirmado = window.confirm(
+      `¿Confirmas fusionar esta oportunidad duplicada hacia la oportunidad de ${destino.nombre_cliente} (${destino.linea_negocio})?\n\n` +
+        `• Se transferirán todas las etapas/actividades y asignaciones de servicio hacia la oportunidad principal.\n` +
+        `• Se eliminará la tarjeta duplicada.`
+    );
+    if (!confirmado) return;
+
+    setFusionando(true);
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      // 1. Mover actividades de seguimiento
+      const { error: errAct } = await supabase
+        .from('crm_actividad_seguimiento')
+        .update({ oportunidad_id: destino.id })
+        .eq('oportunidad_id', origen.id);
+      if (errAct) throw errAct;
+
+      // 2. Mover asignaciones de servicios inmobiliarios
+      const { error: errServ } = await supabase
+        .from('asignacion_servicio_ejecucion')
+        .update({ oportunidad_id: destino.id })
+        .eq('oportunidad_id', origen.id);
+      if (errServ) throw errServ;
+
+      // 3. Mover derivaciones hipotecarias (evitando colisión con prestamistas ya asignados al destino)
+      const [{ data: hipOrigen }, { data: hipDestino }] = await Promise.all([
+        supabase
+          .from('asignacion_prestamista_hipoteca')
+          .select('id, prestamista_id')
+          .eq('oportunidad_id', origen.id),
+        supabase
+          .from('asignacion_prestamista_hipoteca')
+          .select('prestamista_id')
+          .eq('oportunidad_id', destino.id),
+      ]);
+
+      const prestDestinoSet = new Set((hipDestino || []).map((h) => h.prestamista_id));
+      for (const h of hipOrigen || []) {
+        if (!prestDestinoSet.has(h.prestamista_id)) {
+          await supabase
+            .from('asignacion_prestamista_hipoteca')
+            .update({ oportunidad_id: destino.id })
+            .eq('id', h.id);
+        } else {
+          await supabase
+            .from('asignacion_prestamista_hipoteca')
+            .delete()
+            .eq('id', h.id);
+        }
+      }
+
+      // 4. Registrar auditoría de fusión en la bitácora de la oportunidad principal
+      await supabase.from('crm_actividad_seguimiento').insert([
+        {
+          oportunidad_id: destino.id,
+          tipo_actividad: 'Nota interna',
+          estado_lead_registrado: destino.estado_lead,
+          resumen_conversacion: `Fusión de oportunidad duplicada (${origen.linea_negocio}${
+            origen.tipo_servicio ? ` - ${formatearServicio(origen.tipo_servicio)}` : ''
+          }) consolidada en este registro.`,
+          registrado_por: user?.id || null,
+        },
+      ]);
+
+      // 5. Eliminar la oportunidad duplicada
+      const { error: errDel } = await supabase
+        .from('crm_oportunidad_lead')
+        .delete()
+        .eq('id', origen.id);
+      if (errDel) throw errDel;
+
+      setModalFusionar(null);
+      setDestinoFusionId('');
+      await cargarTodoCRM();
+    } catch (err) {
+      alert(`No se pudo completar la fusión: ${err.message}`);
+    } finally {
+      setFusionando(false);
+    }
+  };
+
   const leadsPorLinea = useMemo(() => {
     if (lineaFiltro === 'TODAS') return leads;
     return leads.filter((l) => l.linea_negocio === lineaFiltro);
   }, [leads, lineaFiltro]);
+
 
   const leadsFiltrados = useMemo(() => {
     return leadsPorLinea
@@ -529,7 +717,10 @@ export default function PanelSeguimientoCRM() {
             <div className="space-y-5">
               {leadsFiltrados.map((lead, index) => {
                 const historialEtapas = actividadesPorOportunidad[lead.id] || [];
+                const grupoCliente = oportunidadesPorCliente[normalizarClaveCliente(lead)] || [];
+                const tieneVariasOps = grupoCliente.length > 1;
                 return (
+
                   <div
                     key={lead.id}
                     className={`overflow-hidden rounded-2xl border-2 shadow-xs transition-all ${lead._alerta.claseBorde}`}
@@ -572,7 +763,7 @@ export default function PanelSeguimientoCRM() {
                         <div className="flex flex-wrap items-center gap-2">
                           {lead.whatsapp && (
                             <a
-                              href={`https://wa.me{limpiarTelefonoWa(lead.whatsapp)}?text=${encodeURIComponent(
+                              href={`https://wa.me/${limpiarTelefonoWa(lead.whatsapp)}?text=${encodeURIComponent(
                                 `Hola ${lead.nombre_cliente}, te saluda el equipo de Inmobiliaria Orlando Peña respecto a tu consulta${lead.tipo_servicio ? ` de ${formatearServicio(lead.tipo_servicio)}` : ''}.`
                               )}`}
                               target="_blank"
@@ -608,7 +799,19 @@ export default function PanelSeguimientoCRM() {
                           >
                             + Oportunidad
                           </button>
+
+                          {tieneVariasOps && (
+                            <button
+                              type="button"
+                              onClick={() => abrirModalFusion(lead)}
+                              title={`Este cliente tiene ${grupoCliente.length} oportunidades registradas. Úsalo si esta tarjeta es un duplicado.`}
+                              className="cursor-pointer rounded-lg border border-amber-500 bg-amber-50 px-2.5 py-1.5 text-xs font-extrabold text-amber-900 hover:bg-amber-100"
+                            >
+                              Fusionar ({grupoCliente.length})
+                            </button>
+                          )}
                         </div>
+
                       </div>
                       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <div>
@@ -820,7 +1023,89 @@ export default function PanelSeguimientoCRM() {
         />
       )}
 
+{modalFusionar && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between border-b border-slate-200 pb-3">
+              <div>
+                <span className="inline-block rounded-full bg-amber-100 px-3 py-0.5 text-xs font-extrabold text-amber-900">
+                  Deduplicación CRM
+                </span>
+                <h3 className="mt-1 text-lg font-extrabold text-[#002e50]">
+                  Fusionar Oportunidad Duplicada
+                </h3>
+                <p className="text-xs text-slate-600">
+                  Cliente: <strong>{modalFusionar.origen.nombre_cliente}</strong> (
+                  {modalFusionar.origen.linea_negocio}
+                  {modalFusionar.origen.tipo_servicio
+                    ? ` · ${formatearServicio(modalFusionar.origen.tipo_servicio)}`
+                    : ''}
+                  )
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalFusionar(null)}
+                className="cursor-pointer rounded-lg bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600 hover:bg-slate-200"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={ejecutarFusionOportunidad} className="mt-4 space-y-4 text-xs">
+              <div>
+                <label className="mb-1 block font-bold text-slate-700">
+                  Selecciona la Oportunidad Principal donde se consolidará todo *
+                </label>
+                <select
+                  required
+                  value={destinoFusionId}
+                  onChange={(e) => setDestinoFusionId(e.target.value)}
+                  className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 font-semibold"
+                >
+                  {modalFusionar.candidatas.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.linea_negocio}
+                      {c.tipo_servicio ? ` (${formatearServicio(c.tipo_servicio)})` : ''} — Etapa:{' '}
+                      {c.estado_lead} — Reg:{' '}
+                      {new Date(c.created_at).toLocaleDateString('es-PE', {
+                        timeZone: 'America/Lima',
+                      })}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-950">
+                <strong>Importante:</strong> Si ambas tarjetas son negocios distintos (por ejemplo,
+                una es Valorización y otra es Hipoteca), pulsa <strong>Cancelar</strong> y
+                consérvalas separadas. Úsalo solo cuando sean solicitudes repetidas del mismo
+                negocio.
+              </div>
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setModalFusionar(null)}
+                  className="cursor-pointer rounded-lg border border-slate-300 px-4 py-2 font-bold text-slate-700"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={fusionando}
+                  className="cursor-pointer rounded-lg bg-amber-600 px-4 py-2 font-extrabold text-white hover:bg-amber-700 disabled:opacity-50"
+                >
+                  {fusionando ? 'Fusionando...' : 'Confirmar Fusión'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {modalNuevaOportunidad && (
+
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between border-b border-slate-200 pb-3">

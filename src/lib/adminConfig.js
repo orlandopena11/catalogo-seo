@@ -11,8 +11,9 @@ export const MODULOS_ADMIN = [
   {
     id: 'corretaje_agentes',
     titulo: '2. Corretaje y CRM',
-    tablas: ['crm_seguimiento', 'agente_inmobiliario', 'contacte_agente', 'visita'],
+    tablas: ['crm_seguimiento', 'seguimiento_ejecucion_ingresos', 'agente_inmobiliario', 'contacte_agente', 'visita'],
   },
+
 
   {
     id: 'servicios_inmobiliarios',
@@ -39,8 +40,9 @@ export const MODULOS_ADMIN = [
     id: 'administracion_control',
     titulo: '7. Administración y Control',
     soloAdmin: true,
-    tablas: ['panel_ejecutivo_productividad', 'usuario_autenticado', 'cerraduria', 'articulos_guia', 'configuracion_sistema'],
+    tablas: ['panel_ejecutivo_productividad', 'usuario_autenticado', 'cerraduria', 'articulos_guia', 'lov_servicios_profesionales', 'lov_servicios_terceros', 'configuracion_sistema'],
   },
+
 
 ];
 
@@ -298,6 +300,13 @@ export const CONFIGURACION_TABLAS_CRUD = {
     esVistaPersonalizada: true,
     campos: [],
   },
+  seguimiento_ejecucion_ingresos: {
+    titulo: 'Control de Ejecución e Ingresos',
+    rolesPermitidos: new Array(8, 9, 13),
+    esVistaPersonalizada: true,
+    campos: [],
+  },
+
 
   productividad_colaboradores: {
     titulo: 'Productividad y KPIs',
@@ -327,6 +336,9 @@ export const CONFIGURACION_TABLAS_CRUD = {
       { nombre: 'oportunidad_id', label: 'ID Oportunidad CRM', tipo: 'text', requerido: true },
       { nombre: 'prestador_usuario_id', label: 'ID Prestador Asignado', tipo: 'text', requerido: true },
       { nombre: 'tipo_servicio', label: 'Tipo de Servicio', tipo: 'select', lovTabla: 'lov_tipo_servicio', lovColumna: 'nombre' },
+      { nombre: 'valor_venta_propiedad', label: 'Valor Venta Propiedad (Solo Corretaje)', tipo: 'number' },
+      { nombre: 'monto_servicio', label: 'Monto Servicio / Comisión', tipo: 'number' },
+      { nombre: 'moneda', label: 'Moneda', tipo: 'select', lovTabla: 'lov_moneda', lovColumna: 'moneda' },
       { nombre: 'fecha_asignacion', label: 'Fecha Asignación', tipo: 'datetime-local' },
       { nombre: 'fecha_compromiso_entrega', label: 'Fecha Compromiso', tipo: 'datetime-local' },
       { nombre: 'fecha_entrega_real', label: 'Fecha Entrega Real', tipo: 'datetime-local' },
@@ -334,10 +346,10 @@ export const CONFIGURACION_TABLAS_CRUD = {
       { nombre: 'entregable_url', label: 'URL Entregable / Informe', tipo: 'text' },
       { nombre: 'observaciones_ejecucion', label: 'Observaciones Ejecución', tipo: 'text' },
       { nombre: 'feedback_cliente', label: 'Feedback Cliente (CSAT)', tipo: 'select', lovTabla: 'lov_calificacion_servicio_feedback', lovColumna: 'calificacion', lovOrden: 'orden' },
-
       { nombre: 'comentario_feedback', label: 'Comentario Feedback Cliente', tipo: 'text' },
     ],
   },
+
   asignacion_prestamista_hipoteca: {
     titulo: 'Derivaciones Hipotecarias (Bancos / Cajas)',
     pk: 'id',
@@ -361,6 +373,35 @@ export const CONFIGURACION_TABLAS_CRUD = {
 
 
 
+  lov_servicios_profesionales: {
+    titulo: 'Tarifario Servicios Inmobiliarios',
+    pk: 'nombre',
+    soloAdmin: true,
+    campos: [
+      { nombre: 'nombre', label: 'Nombre del Servicio', tipo: 'text', requerido: true },
+      { nombre: 'monto_servicio', label: 'Monto Tarifa Fija (0 si es %)', tipo: 'number', requerido: true },
+      { nombre: 'porcentaje_comision', label: '% Comisión Venta (Decimal: 0.03 = 3%)', tipo: 'number' },
+      { nombre: 'moneda', label: 'Moneda (LOV)', tipo: 'select', lovTabla: 'lov_moneda', lovColumna: 'moneda', requerido: true },
+      { nombre: 'vigente', label: 'Vigente (Si/No)', tipo: 'select', lovTabla: 'lov_si_no', lovColumna: 'si_no', requerido: true },
+      { nombre: 'fecha_creacion', label: 'Fecha Creación', tipo: 'datetime-local', soloTabla: true },
+      { nombre: 'registrado_por', label: 'Registrado Por (UUID)', tipo: 'text', soloTabla: true },
+    ],
+  },
+
+  lov_servicios_terceros: {
+    titulo: 'Tarifario Servicios Terceros (Hipotecas)',
+    pk: 'nombre',
+    soloAdmin: true,
+    campos: [
+      { nombre: 'nombre', label: 'Servicio Tercero', tipo: 'text', requerido: true },
+      { nombre: 'porcentaje_comision', label: '% Comisión (Decimal: 0.05 = 5%)', tipo: 'number', requerido: true },
+      { nombre: 'monto_fijo', label: 'Monto Fijo Opcional', tipo: 'number' },
+      { nombre: 'moneda', label: 'Moneda (LOV)', tipo: 'select', lovTabla: 'lov_moneda', lovColumna: 'moneda', requerido: true },
+      { nombre: 'vigente', label: 'Vigente (Si/No)', tipo: 'select', lovTabla: 'lov_si_no', lovColumna: 'si_no', requerido: true },
+      { nombre: 'fecha_creacion', label: 'Fecha Creación', tipo: 'datetime-local', soloTabla: true },
+      { nombre: 'registrado_por', label: 'Registrado Por (UUID)', tipo: 'text', soloTabla: true },
+    ],
+  },
   configuracion_sistema: {
     titulo: 'Parámetros Sistema (TC / UIT)',
     pk: 'clave',
@@ -372,6 +413,7 @@ export const CONFIGURACION_TABLAS_CRUD = {
       { nombre: 'descripcion', label: 'Descripción', tipo: 'text' },
     ],
   },
+
   articulos_guia: {
     titulo: 'Artículos Guía',
     pk: 'id',

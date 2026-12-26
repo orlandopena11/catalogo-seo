@@ -468,6 +468,11 @@ export default function ModalGenericoCrud({
         if (esNuevo) {
           payload.autor_id = usuarioActual?.id || null;
         }
+      } else if (tabla === 'lov_servicios_profesionales' || tabla === 'lov_servicios_terceros') {
+        payload.registrado_por = usuarioActual?.id || null;
+        if (esNuevo) {
+          payload.fecha_creacion = new Date().toISOString();
+        }
       } else if (tabla === 'configuracion_sistema') {
         payload.updated_at = new Date().toISOString();
         payload.updated_by = usuarioActual?.id || null;
@@ -478,6 +483,7 @@ export default function ModalGenericoCrud({
           payload.fecha_creacion = hoyIso;
         }
       }
+
 
 
       if (esNuevo) {

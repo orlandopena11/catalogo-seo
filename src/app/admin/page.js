@@ -2,6 +2,8 @@
 
 import ModalValidacionTipoCambio from '@/components/admin/ModalValidacionTipoCambio';
 import PanelSeguimientoCRM from '@/components/admin/PanelSeguimientoCRM';
+import PanelEjecucionIngresos from '@/components/admin/PanelEjecucionIngresos';
+
 
 
 
@@ -309,8 +311,15 @@ export default function AdminPanelPage() {
 
     return (
       <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col">
-        <ModalValidacionTipoCambio />
+        <ModalValidacionTipoCambio
+          onActualizado={() => {
+            if (tablaActiva === 'configuracion_sistema') {
+              cargarDatosTabla();
+            }
+          }}
+        />
         <header className="bg-[#002e50] text-white px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30 shadow-md">
+
 
 
             <div className="flex items-center gap-3">
@@ -430,7 +439,10 @@ export default function AdminPanelPage() {
             </div>
           ) : tablaActiva === 'crm_seguimiento' ? (
             <PanelSeguimientoCRM />
+          ) : tablaActiva === 'seguimiento_ejecucion_ingresos' ? (
+            <PanelEjecucionIngresos usuarioActual={usuario} rolId={rolId} />
           ) : tablaActiva === 'productividad_colaboradores' ? (
+
 
             <GraficoProductividad usuarioActual={usuario} rolId={rolId} modoVista="colaboradores" />
           ) : tablaActiva === 'panel_ejecutivo_productividad' ? (
